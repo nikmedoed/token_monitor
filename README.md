@@ -31,7 +31,7 @@ Release builds check GitHub at startup and offer **Check for updates** in the tr
 
 ## GitHub Actions builds
 
-**Windows builds** runs on pushes to `main`, pull requests, and manual dispatch. Each run provides ZIP and Setup artifacts for both architectures. A push of a version tag such as `v1.0.0` publishes all four packages to GitHub Releases after the builds and x64 installation check succeed. Builds are unsigned.
+**Windows builds** runs on pushes to `main`, pull requests, and manual dispatch. To download the ZIP and Setup packages for either architecture, open the run's **Summary** and scroll to **Artifacts**. These CI builds use version `0.0.0`. A push of a version tag such as `v0.0.2` builds that version and publishes all four packages to GitHub Releases after the builds and x64 installation check succeed. Builds are unsigned.
 
 The current desktop app uses Windows-only WPF, WinForms, and Windows APIs. macOS and Linux require porting the desktop shell before adding builds.
 
@@ -80,6 +80,7 @@ The monitor watches `%CODEX_HOME%\sessions`, or `%USERPROFILE%\.codex\sessions` 
 - **Requests** show the active request and up to ten recent requests in the selected chat. An asterisk marks an interruption or a missing end event. The rolling averages for the last 5 and 20 completed requests and the remaining-request estimate use account history across chats. A quota label such as `≈10 rq` means approximately ten requests remain.
 - **Quota change per request** uses the last measurement before the request and the last measurement during it, within one reset window. Measurements may come from different journals. Concurrent chats can contribute to the displayed change. The statistics and remaining-request estimate exclude overlapping measurement intervals.
 - **Global statistics** group completed requests by the Codex CLI version recorded in the journal, model, and reasoning effort. They show the first and last request starts and linearly interpolated medians and P90s for duration, estimated credits, and internal calls.
+- The monitor indexes `sessions` and `archived_sessions` under `CODEX_HOME` (default `~/.codex`). It stores completed requests, quota readings and journal offsets under `%LOCALAPPDATA%/CodexLiveMonitor/history-v1`. On subsequent launches it reads new or changed journal content and keeps previously indexed history after a source file is moved or removed.
 - **Resource concentration** shows the share of estimated credits used by the costliest 10% and the share of total request time used by the longest 10%. It also shows the share of completed requests with more than 10 or 20 internal calls or lasting more than 3 or 5 minutes. Each top 10% count rounds up to a whole request. The credit share uses requests with a cost estimate and displays how many were priced.
 - **Fresh-chat forecast** is approximate. It starts with the session's first input size plus 4,000 handoff tokens. The estimate uses a cold cache for the first call and projects call count, cache share, and output from the latest completed request on the same model.
 

@@ -19,9 +19,11 @@ sealed class MonitorWindow
     private static readonly DateTimeOffset DemoTime = new(2026, 12, 2, 14, 0, 0, TimeSpan.FromHours(4));
 
     private readonly LogReader reader;
+    private readonly JournalHistory history;
     private readonly GlobalStatistics globalStatistics;
     private GlobalUsage? global;
     private bool globalDirty = true;
+    private DateTimeOffset nextHistoryRefresh;
     private readonly string sessions;
     private FileSystemWatcher? watcher;
     private int eventPending;
@@ -100,7 +102,8 @@ sealed class MonitorWindow
             ? configured : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
         sessions = Path.Combine(home, "sessions");
         reader = new(sessions);
-        globalStatistics = new(reader, new LogReader(Path.Combine(home, "archived_sessions")));
+        history = new(home, reader, new LogReader(Path.Combine(home, "archived_sessions")));
+        globalStatistics = new(history);
         journalPicker = new(sessions, reader);
 
         timer.Tick += async (_, _) =>
@@ -262,10 +265,10 @@ sealed class MonitorWindow
                 IncludeSubdirectories = true,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size
             };
-            watcher.Changed += (_, _) => OnLogChange();
-            watcher.Created += (_, _) => OnLogChange();
+            watcher.Changed += (_, e) => OnLogChange(e.FullPath);
+            watcher.Created += (_, e) => OnLogChange(e.FullPath);
             watcher.Deleted += (_, _) => OnLogChange();
-            watcher.Renamed += (_, _) => OnLogChange();
+            watcher.Renamed += (_, e) => OnLogChange(e.FullPath);
             watcher.Error += (_, _) =>
             {
                 Interlocked.Exchange(ref watcherFailed, 1);
@@ -280,8 +283,9 @@ sealed class MonitorWindow
         }
     }
 
-    private void OnLogChange()
+    private void OnLogChange(string? path = null)
     {
+        if (path is not null) history.Changed(path);
         if (Interlocked.Exchange(ref eventPending, 1) != 0) return;
         Application.Current.Dispatcher.BeginInvoke(() =>
         {
@@ -319,16 +323,20 @@ sealed class MonitorWindow
             if (useDemo) snapshot = Demo.Create(frame, now);
             else
             {
-                if (dirty)
-                {
-                    dirty = false;
-                    var result = await Task.Run(() => reader.Refresh(journal));
-                    if (demo == useDemo && journal == selectedJournal) snapshot = result;
-                }
-                if (globalDirty)
+                var previousLatest = history.LatestSessionPath;
+                if (globalDirty || now >= nextHistoryRefresh)
                 {
                     globalDirty = false;
                     global = await Task.Run(() => globalStatistics.Refresh(now));
+                    dirty |= now >= nextHistoryRefresh || previousLatest != history.LatestSessionPath;
+                    if (now >= nextHistoryRefresh) nextHistoryRefresh = now + JournalHistory.ReconcileInterval;
+                }
+                if (dirty)
+                {
+                    dirty = false;
+                    var path = journal ?? history.LatestSessionPath;
+                    var result = path is null ? null : await Task.Run(() => reader.Refresh(path));
+                    if (demo == useDemo && journal == selectedJournal) snapshot = result;
                 }
             }
             error = false;
@@ -376,8 +384,13 @@ sealed class MonitorWindow
                 delay > TimeSpan.FromMinutes(1))
                 delay = TimeSpan.FromMinutes(1);
         }
+        if (!demo && !error)
+        {
+            var historyDelay = nextHistoryRefresh - now;
+            if (delay is null || historyDelay < delay) delay = historyDelay;
+        }
         if (delay is not { } interval) return;
-        timer.Interval = interval;
+        timer.Interval = interval > TimeSpan.Zero ? interval : TimeSpan.FromMilliseconds(1);
         timer.Start();
     }
 

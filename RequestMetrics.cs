@@ -64,6 +64,10 @@ record RequestHistory(RequestSummary? Active, RequestSummary[] Finished, Request
     }
 }
 
+record RequestCheckpoint(string? Id, DateTimeOffset Start, DateTimeOffset Progress, long Calls,
+    long Input, long Cached, long Output, long FreshInput, string FreshModel, string Model, string Effort,
+    double HistoryCost, bool BaselineEligible, Sample? Before, QuotaReading? Five, QuotaReading? Week);
+
 sealed class RequestTracker(Action<string, RequestSummary>? onCompleted = null)
 {
     private readonly Queue<RequestSummary> finished = new();
@@ -76,6 +80,18 @@ sealed class RequestTracker(Action<string, RequestSummary>? onCompleted = null)
     private bool baselineEligible = true;
     private Sample? before;
     private QuotaReading? five, week;
+
+    public RequestCheckpoint Checkpoint() => new(id, start, progress, calls, input, cached, output,
+        freshInput, freshModel, model, effort, historyCost, baselineEligible, before, five, week);
+
+    public void Restore(RequestCheckpoint state)
+    {
+        (id, start, progress) = (state.Id, state.Start, state.Progress);
+        (calls, input, cached, output) = (state.Calls, state.Input, state.Cached, state.Output);
+        (freshInput, freshModel, model, effort) = (state.FreshInput, state.FreshModel, state.Model, state.Effort);
+        (historyCost, baselineEligible, before, five, week) =
+            (state.HistoryCost, state.BaselineEligible, state.Before, state.Five, state.Week);
+    }
 
     public void Start(string turnId, DateTimeOffset time, Sample? quota, string currentModel, string currentEffort = "")
     {

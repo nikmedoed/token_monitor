@@ -65,10 +65,16 @@ record JournalEntry(string Path, string Project, string Model, DateTime Updated,
     }
 }
 
-sealed class LogReader(string directory, Dictionary<string, JournalRequest>? completed = null, List<Sample>? quotaIndex = null)
+record JournalCheckpoint(long Position, long Length, DateTime LastWrite, DateTime Created, string Version,
+    string Account, bool Subagent, string Model, string Effort, Sample? LastCall, Sample? LastQuota,
+    RequestCheckpoint Request);
+
+sealed class LogReader(string directory, Action<JournalRequest>? completed = null, Action<string, Sample>? quotaIndex = null)
 {
     private string? path;
     private DateTime lastWrite;
+    private DateTime created;
+    private long length = -1;
     private long position;
     private string model = "", effort = "";
     private readonly Queue<Sample> calls = new(), quotas = new();
@@ -79,6 +85,25 @@ sealed class LogReader(string directory, Dictionary<string, JournalRequest>? com
     private string version = "";
     public string Account { get; private set; } = "";
     private bool subagent;
+
+    public JournalCheckpoint Checkpoint() => new(position, length, lastWrite, created, version, Account,
+        subagent, model, effort, calls.LastOrDefault(), quotas.LastOrDefault(), requests.Checkpoint());
+
+    public void Restore(string filePath, JournalCheckpoint state)
+    {
+        path = filePath;
+        (position, length, lastWrite, created) = (state.Position, state.Length, state.LastWrite, state.Created);
+        (version, Account, subagent, model, effort) = (state.Version, state.Account, state.Subagent, state.Model, state.Effort);
+        if (state.LastCall is { } call) calls.Enqueue(call);
+        if (state.LastQuota is { } quota) quotas.Enqueue(quota);
+        requests = CreateTracker();
+        requests.Restore(state.Request);
+    }
+
+    private RequestTracker CreateTracker() => new(completed is null ? null : (id, request) =>
+    {
+        if (!subagent) completed(new(id, version, Account, request));
+    });
 
     internal IEnumerable<FileInfo> Files() => Directory.Exists(directory)
         ? new DirectoryInfo(directory).EnumerateFiles("rollout-*.jsonl", new EnumerationOptions
@@ -125,39 +150,39 @@ sealed class LogReader(string directory, Dictionary<string, JournalRequest>? com
         return new(file.FullName, project, model, file.LastWriteTime, bytes);
     }
 
-    public Snapshot? Refresh(string? selectedPath)
+    public Snapshot? Refresh(string? selectedPath) => RefreshFile(selectedPath is null
+        ? Files().MaxBy(f => (f.LastWriteTimeUtc, f.FullName))
+        : new FileInfo(selectedPath));
+
+    internal Snapshot? RefreshFile(FileInfo? file)
     {
-        var file = selectedPath is null
-            ? Files().MaxBy(f => (f.LastWriteTimeUtc, f.FullName))
-            : new FileInfo(selectedPath);
         if (file is null || !file.Exists) return null;
-        if (path != file.FullName || file.Length < position ||
-            (file.Length == position && file.LastWriteTimeUtc != lastWrite))
+        long observedLength = file.Length;
+        var observedWrite = file.LastWriteTimeUtc;
+        var observedCreation = file.CreationTimeUtc;
+        if (path == file.FullName && observedLength == length && observedWrite == lastWrite &&
+            observedCreation == created) return snapshot;
+
+        using var stream = file.Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        if (path != file.FullName || observedCreation != created || observedLength < length ||
+            (observedLength == length && observedWrite != lastWrite))
         {
             path = file.FullName;
             position = 0;
             calls.Clear();
             callCount = 0;
-            completed?.Clear();
             version = Account = "";
-            quotaIndex?.Clear();
             subagent = false;
-            requests = completed is null ? new() : new((id, request) =>
-            {
-                if (!subagent) completed.TryAdd(id, new(id, version, Account, request));
-            });
+            requests = CreateTracker();
             quotas.Clear();
             model = effort = "";
             snapshot = null;
         }
-        if (file.Length == position) return snapshot;
-        lastWrite = file.LastWriteTimeUtc;
-        using var stream = file.Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         stream.Position = position;
         changed = false;
         byte[] buffer = new byte[16 * 1024];
         using var line = new MemoryStream();
-        long remaining = file.Length - position;
+        long remaining = observedLength - position;
         int read;
         while (remaining > 0 && (read = stream.Read(buffer, 0, (int)Math.Min(remaining, buffer.Length))) != 0)
         {
@@ -186,7 +211,9 @@ sealed class LogReader(string directory, Dictionary<string, JournalRequest>? com
             }
         }
 
-        if (changed) snapshot = new(model, effort, calls.ToArray(), quotas.ToArray(), callCount, requests.History(), version, Account);
+        if (remaining == 0) (length, lastWrite, created) = (observedLength, observedWrite, observedCreation);
+        if (changed && completed is null)
+            snapshot = new(model, effort, calls.ToArray(), quotas.ToArray(), callCount, requests.History(), version, Account);
         return snapshot;
     }
 
@@ -256,7 +283,7 @@ sealed class LogReader(string directory, Dictionary<string, JournalRequest>? com
             }
             if (sample.Five is not null || sample.Week is not null)
             {
-                if (!subagent) quotaIndex?.Add(new(sample.Time, null, null, 0, sample.Five, sample.Week));
+                if (!subagent) quotaIndex?.Invoke(Account, new(sample.Time, null, null, 0, sample.Five, sample.Week));
                 quotas.Enqueue(sample);
                 while (quotas.Count > 1 && quotas.Peek().Time < time.AddMinutes(-15))
                     quotas.Dequeue();

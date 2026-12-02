@@ -95,44 +95,19 @@ record ResourceConcentration(int Count, int PricedCount, double? CreditShare, do
     }
 }
 
-sealed class GlobalStatistics(LogReader journals, LogReader archivedJournals)
+sealed class GlobalStatistics(JournalHistory history)
 {
-    private sealed class Journal
-    {
-        public Dictionary<string, JournalRequest> Completed { get; } = new();
-        public List<Sample> Quotas { get; } = new();
-        public LogReader Reader { get; }
-
-        public Journal() => Reader = new("", Completed, Quotas);
-    }
-
-    private readonly Dictionary<string, Journal> indexed = new(StringComparer.OrdinalIgnoreCase);
-
     public GlobalUsage Refresh(DateTimeOffset now)
     {
-        var files = journals.Files().Concat(archivedJournals.Files()).ToArray();
-        var paths = files.Select(file => file.FullName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var path in indexed.Keys.Where(path => !paths.Contains(path)).ToArray())
-            indexed.Remove(path);
-
-        foreach (var file in files)
-        {
-            try
-            {
-                if (!indexed.TryGetValue(file.FullName, out var journal))
-                    indexed.Add(file.FullName, journal = new Journal());
-                journal.Reader.Refresh(file.FullName);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        }
-
-        var timelines = indexed.Values.GroupBy(journal => journal.Reader.Account).ToDictionary(
-            group => group.Key, group => new QuotaTimeline(group.SelectMany(journal => journal.Quotas)));
-
+        var indexed = history.Refresh(now);
         // Forked journals can contain copies of turns from an older journal.
-        var requests = indexed.OrderBy(item => Path.GetFileName(item.Key), StringComparer.Ordinal)
-            .SelectMany(item => item.Value.Completed.Values).DistinctBy(request => (request.Account, request.Id))
-            .Select(request => request with { Summary = timelines[request.Account].WithBaseline(request.Summary) }).ToArray();
+        var unique = indexed.OrderBy(item => item.Key, StringComparer.Ordinal)
+            .SelectMany(item => item.Value.Requests).DistinctBy(request => (request.Account, request.Id)).ToArray();
+        var quotas = indexed.Values.SelectMany(journal => journal.Quotas).ToLookup(quota => quota.Account);
+        var timelines = quotas.Select(group => group.Key).Concat(unique.Select(request => request.Account))
+            .Distinct().ToDictionary(account => account, account => new QuotaTimeline(quotas[account].Select(quota => quota.Sample)));
+        var requests = unique.Select(request => request with
+            { Summary = timelines[request.Account].WithBaseline(request.Summary) }).ToArray();
         var five = ComparableQuotas(requests, weekly: false).ToArray();
         var week = ComparableQuotas(requests, weekly: true).ToArray();
         var fiveIds = five.Select(r => (r.Account, r.Id)).ToHashSet();
