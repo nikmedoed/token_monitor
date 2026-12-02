@@ -39,6 +39,7 @@ sealed class MonitorWindow
     private string? selectedJournal;
     private readonly JournalPicker journalPicker;
     private bool error;
+    private bool checkingUpdates;
 
     [STAThread]
     private static void Main(string[] args)
@@ -135,6 +136,10 @@ sealed class MonitorWindow
         menu.Items.Add("", null, (_, _) => ShowDetails());
         menu.Items.Add("", null, async (_, _) => await SwitchSource());
         menu.Items.Add("", null, (_, _) => Application.Current.Shutdown());
+        if (ReleaseUpdates.Enabled)
+        {
+            menu.Items.Insert(3, new Forms.ToolStripMenuItem("", null, async (_, _) => await CheckUpdates(interactive: true)));
+        }
         UpdateTrayLanguage();
         var iconStream = Application.GetResourceStream(IconUri).Stream;
         var trayIcon = new System.Drawing.Icon(iconStream, 16, 16);
@@ -166,7 +171,45 @@ sealed class MonitorWindow
         menu.Items[0].Text = T("ToggleWidget");
         menu.Items[1].Text = T("Details");
         menu.Items[2].Text = T("ToggleDemo");
-        menu.Items[3].Text = T("Exit");
+        if (ReleaseUpdates.Enabled) menu.Items[3].Text = T("CheckUpdates");
+        menu.Items[menu.Items.Count - 1].Text = T("Exit");
+    }
+
+    private async Task CheckUpdates(bool interactive)
+    {
+        if (checkingUpdates) return;
+        checkingUpdates = true;
+        try
+        {
+            var update = await ReleaseUpdates.Check();
+            if (update is null)
+            {
+                if (interactive) MessageBox.Show(T("NoUpdates"), "Codex Live Monitor");
+                return;
+            }
+            if (!interactive)
+            {
+                tray!.ShowBalloonTip(5000, "Codex Live Monitor", T("UpdateAvailable", update.Tag), Forms.ToolTipIcon.Info);
+                return;
+            }
+            var prompt = update.InstallerName is null ? "OpenUpdatePage" : "InstallUpdate";
+            if (MessageBox.Show(T(prompt, update.Tag), "Codex Live Monitor", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                return;
+            if (update.InstallerName is null)
+                using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(update.Page) { UseShellExecute = true })) { }
+            else
+            {
+                await ReleaseUpdates.LaunchInstaller(update);
+                Application.Current.Shutdown();
+            }
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or
+            IOException or UnauthorizedAccessException or System.Text.Json.JsonException or
+            InvalidOperationException or KeyNotFoundException or System.ComponentModel.Win32Exception)
+        {
+            if (interactive) MessageBox.Show(T("UpdateFailed"), "Codex Live Monitor");
+        }
+        finally { checkingUpdates = false; }
     }
 
     private void ChangeLanguage(UiLanguage language)
@@ -190,7 +233,11 @@ sealed class MonitorWindow
         if (!compactOnly) ShowDetails(preview is not null, refresh: false);
         else if (preview is null) EnsureWatcher();
         await Refresh();
-        if (preview is null) return;
+        if (preview is null)
+        {
+            if (ReleaseUpdates.Enabled) _ = CheckUpdates(interactive: false);
+            return;
+        }
 
         var target = (FrameworkElement)(compactOnly ? widget!.Content : detailsWindow!.Content);
         target.UpdateLayout();

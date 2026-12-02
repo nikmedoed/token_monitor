@@ -290,4 +290,10 @@
   <data name="GlobalDurationShare" xml:space="preserve"><value>Share of total request time used by the longest 10% · {0}</value></data>
   <data name="GlobalCallThresholds" xml:space="preserve"><value>Over 10 calls · {0} / over 20 · {1}</value></data>
   <data name="GlobalDurationThresholds" xml:space="preserve"><value>Over 3 min · {0} / over 5 min · {1}</value></data>
+  <data name="CheckUpdates" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="NoUpdates" xml:space="preserve"><value>You have the latest version.</value></data>
+  <data name="UpdateAvailable" xml:space="preserve"><value>Version {0} is available. Use “Check for updates” in the tray menu.</value></data>
+  <data name="OpenUpdatePage" xml:space="preserve"><value>Version {0} is available. Open GitHub to download it?</value></data>
+  <data name="InstallUpdate" xml:space="preserve"><value>Download and open the installer for version {0}? The monitor will close when the installer opens.</value></data>
+  <data name="UpdateFailed" xml:space="preserve"><value>The update could not be checked or opened. Try again later.</value></data>
 </root>

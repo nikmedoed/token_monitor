@@ -26,6 +26,8 @@ sealed class CompactWidget : Window
     private static readonly IntPtr TopmostWindow = new(-1);
     private const uint NoSizeOrActivation = 0x0011;
     private const uint PreviousWindow = 3;
+    private const int ExtendedWindowStyle = -20;
+    private const int ToolWindowStyle = 0x00000080;
 
     private Point? press;
     private System.Drawing.Point? anchor;
@@ -47,6 +49,13 @@ sealed class CompactWidget : Window
         UseLayoutRounding = true;
         Cursor = Cursors.Hand;
         ToolTip = T("WidgetTooltip");
+
+        SourceInitialized += (_, _) =>
+        {
+            var handle = new WindowInteropHelper(this).Handle;
+            var style = GetWindowLongW(handle, ExtendedWindowStyle);
+            SetWindowLongW(handle, ExtendedWindowStyle, style | ToolWindowStyle);
+        };
 
         if (!preview)
         {
@@ -242,6 +251,12 @@ sealed class CompactWidget : Window
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern bool GetWindowRect(IntPtr window, out WindowRect rect);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern int GetWindowLongW(IntPtr window, int index);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern int SetWindowLongW(IntPtr window, int index, int value);
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);

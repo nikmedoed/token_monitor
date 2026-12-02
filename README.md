@@ -10,7 +10,12 @@ The screenshots below use sample data.
 
 ## Install on Windows
 
-On Windows x64 or Arm64, run the installer from the project directory with the .NET 10 SDK installed.
+Choose the files for Windows x64 or ARM64 in [GitHub Releases](https://github.com/nikmedoed/token_monitor/releases). Both packages include .NET.
+
+- **Installer** (`*-setup.exe`) installs for the current user, adds a Start menu shortcut, and supports uninstalling from Windows Settings.
+- **Portable** (`*-portable.zip`) contains `TokenMonitor.exe`. Extract it and run the executable. Preferences are stored in the current user's Windows profile for both packages.
+
+For a local build and installation from the project directory, use the .NET 10 SDK and run:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1
@@ -22,7 +27,13 @@ Search for **Codex Live Monitor** in Start. Right-click the result and select **
 
 To start automatically when you sign in, open the dashboard and select **Start at Windows sign-in**. This setting applies to your Windows account. At sign-in, the dashboard opens and adds a tray icon. Clear the checkbox to disable startup.
 
-To update the installed copy, exit from the tray menu and rerun the installer.
+Release builds check GitHub at startup and offer **Check for updates** in the tray menu. After confirmation, the installed release downloads the matching installer, verifies its SHA-256 against GitHub, and opens Setup. The portable release opens the download page. Checks require a publicly readable GitHub release and send no journal data. To update manually, close the app and run the new installer or replace the extracted portable executable.
+
+## GitHub Actions builds
+
+**Windows builds** runs on pushes to `main`, pull requests, and manual dispatch. Each run provides ZIP and Setup artifacts for both architectures. A push of a version tag such as `v1.0.0` publishes all four packages to GitHub Releases after the builds and x64 installation check succeed. Builds are unsigned.
+
+The current desktop app uses Windows-only WPF, WinForms, and Windows APIs. macOS and Linux require porting the desktop shell before adding builds.
 
 ## Controls
 
@@ -61,7 +72,7 @@ dotnet run --project .\TokenMonitor.csproj -- --demo --language en --preview com
 
 ## Data and estimates
 
-The monitor watches `%CODEX_HOME%\sessions`, or `%USERPROFILE%\.codex\sessions` when `CODEX_HOME` is unset. By default, it follows the most recently modified rollout log. Select a journal to keep the dashboard on a specific chat. Account history and global statistics also include archived sessions. The monitor reads model, token, and quota fields locally without sending network requests or accessing credentials.
+The monitor watches `%CODEX_HOME%\sessions`, or `%USERPROFILE%\.codex\sessions` when `CODEX_HOME` is unset. By default, it follows the most recently modified rollout log. Select a journal to keep the dashboard on a specific chat. Account history and global statistics also include archived sessions. The monitor reads model, token, and quota fields locally without uploading them or accessing credentials.
 
 - **Context** shows input tokens from the latest recorded step and their share of the model's context window. Usage steps are events where cumulative token usage changed.
 - **Quotas** use measurements across active and archived chats for the selected account. After a reset, the monitor waits for a new measurement. The five-hour pace uses at least two minutes of observations from the last 15 minutes within one reset window. A projected exhaustion time appears only if it precedes the reset.

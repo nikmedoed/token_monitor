@@ -290,4 +290,10 @@
   <data name="GlobalDurationShare" xml:space="preserve"><value>Доля суммарного времени у 10% самых долгих · {0}</value></data>
   <data name="GlobalCallThresholds" xml:space="preserve"><value>Более 10 вызовов · {0} / более 20 · {1}</value></data>
   <data name="GlobalDurationThresholds" xml:space="preserve"><value>Дольше 3 мин · {0} / дольше 5 мин · {1}</value></data>
+  <data name="CheckUpdates" xml:space="preserve"><value>Проверить обновления</value></data>
+  <data name="NoUpdates" xml:space="preserve"><value>У вас последняя версия.</value></data>
+  <data name="UpdateAvailable" xml:space="preserve"><value>Доступна версия {0}. Выберите «Проверить обновления» в меню значка в области уведомлений.</value></data>
+  <data name="OpenUpdatePage" xml:space="preserve"><value>Доступна версия {0}. Открыть GitHub для скачивания?</value></data>
+  <data name="InstallUpdate" xml:space="preserve"><value>Скачать и открыть установщик версии {0}? Монитор закроется после запуска установщика.</value></data>
+  <data name="UpdateFailed" xml:space="preserve"><value>Не удалось проверить или открыть обновление. Попробуйте позже.</value></data>
 </root>
