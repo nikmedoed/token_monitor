@@ -1,0 +1,293 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <data name="ActiveRequest" xml:space="preserve">
+    <value>In progress · {0} calls · {1} eq. · {2}</value>
+  </data>
+  <data name="AwaitingUsage" xml:space="preserve">
+    <value>Waiting for token usage</value>
+  </data>
+  <data name="BrowseJournal" xml:space="preserve">
+    <value>Choose a Codex journal</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Context" xml:space="preserve">
+    <value>Context</value>
+  </data>
+  <data name="ContextOverhead" xml:space="preserve">
+    <value>Context overhead · {0}</value>
+  </data>
+  <data name="ContextOverheadTooltip" xml:space="preserve">
+    <value>Estimated share of input cost above the first call, adjusted for caching. This can include new instructions and tool results.</value>
+  </data>
+  <data name="Demo" xml:space="preserve">
+    <value>DEMO</value>
+  </data>
+  <data name="DemoJournal" xml:space="preserve">
+    <value>Demo journal</value>
+  </data>
+  <data name="DemoModel" xml:space="preserve">
+    <value>Demo model</value>
+  </data>
+  <data name="Details" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="DetailsTitle" xml:space="preserve">
+    <value>Codex Live Monitor — Details</value>
+  </data>
+  <data name="DisableDemo" xml:space="preserve">
+    <value>Turn off demo mode</value>
+  </data>
+  <data name="EmptyJournal" xml:space="preserve">
+    <value>No data in the selected journal</value>
+  </data>
+  <data name="EstimatedRequests" xml:space="preserve">
+    <value>≈ {0:N0} requests</value>
+  </data>
+  <data name="Exit" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="ExtraCost" xml:space="preserve">
+    <value>extra cost</value>
+  </data>
+  <data name="FiveHours" xml:space="preserve">
+    <value>5 hours</value>
+  </data>
+  <data name="FollowLatest" xml:space="preserve">
+    <value>Follow the most recent journal</value>
+  </data>
+  <data name="HighContext" xml:space="preserve">
+    <value>Context ≥ 80% full · wrap up the current subtask</value>
+  </data>
+  <data name="HighQuotaUsage" xml:space="preserve">
+    <value>High 5-hour quota usage</value>
+  </data>
+  <data name="InputPerStep" xml:space="preserve">
+    <value>Input tokens per step</value>
+  </data>
+  <data name="InputSpike" xml:space="preserve">
+    <value>Uncached input spike · check the last step</value>
+  </data>
+  <data name="InvalidJournal" xml:space="preserve">
+    <value>Choose a rollout-*.jsonl journal from the Codex sessions folder.</value>
+  </data>
+  <data name="JournalFilter" xml:space="preserve">
+    <value>Codex journals (rollout-*.jsonl)|rollout-*.jsonl</value>
+  </data>
+  <data name="JournalListFailed" xml:space="preserve">
+    <value>Could not load journals</value>
+  </data>
+  <data name="JournalMetadata" xml:space="preserve">
+    <value>{0:MMM d, yyyy HH:mm} · {1:N0} KB</value>
+  </data>
+  <data name="JournalUnavailable" xml:space="preserve">
+    <value>Journal temporarily unavailable · retrying in 2 s</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="LastStep" xml:space="preserve">
+    <value>Last step · {0} uncached · {1} output{2}</value>
+  </data>
+  <data name="LastTenRequests" xml:space="preserve">
+    <value>Last 10 requests</value>
+  </data>
+  <data name="LatestJournal" xml:space="preserve">
+    <value>Latest journal</value>
+  </data>
+  <data name="LoadingJournals" xml:space="preserve">
+    <value>Loading journals…</value>
+  </data>
+  <data name="MeanCost" xml:space="preserve">
+    <value>Average cost · last 5 — {0} eq.{1}</value>
+  </data>
+  <data name="MeanTwenty" xml:space="preserve">
+    <value> · last 20 — {0} eq.</value>
+  </data>
+  <data name="Minimize" xml:space="preserve">
+    <value>Minimize</value>
+  </data>
+  <data name="NewChat" xml:space="preserve">
+    <value>New chat · {0} → {1} eq. · {2} {3}{4}</value>
+  </data>
+  <data name="NewChatTooltip" xml:space="preserve">
+    <value>Estimate for the next similar request. Uses the first call of this session plus 4K handoff tokens.</value>
+  </data>
+  <data name="NoJournals" xml:space="preserve">
+    <value>No journals found</value>
+  </data>
+  <data name="NoRequestBoundaries" xml:space="preserve">
+    <value>No request boundaries in this journal yet</value>
+  </data>
+  <data name="NoReset" xml:space="preserve">
+    <value>No reset data</value>
+  </data>
+  <data name="NoSavings" xml:space="preserve">
+    <value>no savings expected</value>
+  </data>
+  <data name="OlderJournal" xml:space="preserve">
+    <value>Choose an older journal…</value>
+  </data>
+  <data name="Pace" xml:space="preserve">
+    <value>15-min pace · {0:0.00} pp/min</value>
+  </data>
+  <data name="Payback" xml:space="preserve">
+    <value>Break-even · {0}</value>
+  </data>
+  <data name="PaybackRequest" xml:space="preserve">
+    <value>from request {0:0}</value>
+  </data>
+  <data name="PaybackTooltip" xml:space="preserve">
+    <value>When cumulative savings exceed the first call’s cold-cache cost, assuming similar requests and the same context size and cache share.</value>
+  </data>
+  <data name="PickJournal" xml:space="preserve">
+    <value>Choose a session journal</value>
+  </data>
+  <data name="Pin" xml:space="preserve">
+    <value>Keep on top</value>
+  </data>
+  <data name="QuotaDelta" xml:space="preserve">
+    <value>Quota change · 5h {0} · 7d {1} pp</value>
+  </data>
+  <data name="QuotaEstimateTooltip" xml:space="preserve">
+    <value>Remaining quota divided by median usage per request for the same model.</value>
+  </data>
+  <data name="QuotaReset" xml:space="preserve">
+    <value>Reset {0} ({1:MMM d HH:mm})</value>
+  </data>
+  <data name="ResetDays" xml:space="preserve"><value>in {0}d {1}h {2}m</value></data>
+  <data name="ResetHours" xml:space="preserve"><value>in {0}h {1}m</value></data>
+  <data name="ResetMinutes" xml:space="preserve"><value>in {0}m</value></data>
+  <data name="ResetDue" xml:space="preserve"><value>due</value></data>
+  <data name="CopyStatistics" xml:space="preserve"><value>Copy statistics</value></data>
+  <data name="CopyFailed" xml:space="preserve">
+    <value>Could not copy statistics to the clipboard.</value>
+  </data>
+  <data name="RemainingQuotas" xml:space="preserve">
+    <value>Remaining quotas</value>
+  </data>
+  <data name="RequestAborted" xml:space="preserve">
+    <value>Interrupted</value>
+  </data>
+  <data name="RequestCalls" xml:space="preserve">
+    <value>Calls</value>
+  </data>
+  <data name="RequestCost" xml:space="preserve">
+    <value>Cost</value>
+  </data>
+  <data name="RequestCostTooltip" xml:space="preserve">
+    <value>Token-equivalent cost · input ×1 · cache ×0.1 · output ×4</value>
+  </data>
+  <data name="RequestMissingEnd" xml:space="preserve">
+    <value>Missing end event</value>
+  </data>
+  <data name="RequestQuotaDelta" xml:space="preserve">
+    <value>Δ 5h / 7d, pp</value>
+  </data>
+  <data name="RequestStart" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="RequestTime" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="ResetBeforeLimit" xml:space="preserve">
+    <value> · resets before the limit</value>
+  </data>
+  <data name="Savings" xml:space="preserve">
+    <value>savings</value>
+  </data>
+  <data name="Seconds" xml:space="preserve">
+    <value>{0:0.#} s</value>
+  </data>
+  <data name="SelectedJournal" xml:space="preserve">
+    <value>Journal · {0}</value>
+  </data>
+  <data name="Session" xml:space="preserve">
+    <value>Session</value>
+  </data>
+  <data name="SessionCache" xml:space="preserve">
+    <value>Session cache</value>
+  </data>
+  <data name="SessionInput" xml:space="preserve">
+    <value>Session input</value>
+  </data>
+  <data name="SessionRequests" xml:space="preserve">
+    <value>Session requests</value>
+  </data>
+  <data name="SevenDays" xml:space="preserve">
+    <value>7 days</value>
+  </data>
+  <data name="ShortContext" xml:space="preserve">
+    <value>Ctx.  </value>
+  </data>
+  <data name="ShortFiveHours" xml:space="preserve">
+    <value>5h</value>
+  </data>
+  <data name="ShortSevenDays" xml:space="preserve">
+    <value>7d</value>
+  </data>
+  <data name="StartWithWindows" xml:space="preserve">
+    <value>Start at Windows sign-in</value>
+  </data>
+  <data name="StartupFailed" xml:space="preserve">
+    <value>Could not change the startup setting.</value>
+  </data>
+  <data name="StartupUnavailable" xml:space="preserve">
+    <value>Startup setting unavailable</value>
+  </data>
+  <data name="SystemLanguage" xml:space="preserve">
+    <value>System language</value>
+  </data>
+  <data name="ToggleDemo" xml:space="preserve">
+    <value>Toggle demo mode</value>
+  </data>
+  <data name="ToggleWidget" xml:space="preserve">
+    <value>Show / hide widget</value>
+  </data>
+  <data name="UnknownModel" xml:space="preserve">
+    <value>Unknown model</value>
+  </data>
+  <data name="Unpin" xml:space="preserve">
+    <value>Stop keeping on top</value>
+  </data>
+  <data name="UntilLimit" xml:space="preserve">
+    <value> · limit in ≈ {0:0} min</value>
+  </data>
+  <data name="UsageSteps" xml:space="preserve">
+    <value>Usage steps</value>
+  </data>
+  <data name="WaitingForJournal" xml:space="preserve">
+    <value>Waiting for a Codex journal</value>
+  </data>
+  <data name="WaitingForQuota" xml:space="preserve">
+    <value>Waiting for updated quota</value>
+  </data>
+  <data name="WidgetTooltip" xml:space="preserve">
+    <value>Click for details or drag to move</value>
+  </data>
+  <data name="GlobalStatistics" xml:space="preserve"><value>Statistics across local journals</value></data>
+  <data name="GlobalLoading" xml:space="preserve"><value>Reading journals…</value></data>
+  <data name="GlobalEmpty" xml:space="preserve"><value>No completed requests in the journals.</value></data>
+  <data name="GlobalUnknownVersion" xml:space="preserve"><value>unknown</value></data>
+  <data name="GlobalVersion" xml:space="preserve"><value>Codex {0} · completed requests: {1:N0}</value></data>
+  <data name="GlobalRequest" xml:space="preserve"><value>Per request · {0:0.##} internal calls · {1:0.#} s</value></data>
+  <data name="GlobalQuota" xml:space="preserve"><value>{0} · {1} pp/request · {2} pp/active h ({3:N0} samples)</value></data>
+  <data name="GlobalNoQuota" xml:space="preserve"><value>{0} · no comparable quota samples</value></data>
+  <data name="RequestMeans" xml:space="preserve"><value>Mean request cost (eq. tokens) · Last 5: {0} · Last 20: {1}</value></data>
+  <data name="NextRequestForecast" xml:space="preserve"><value>Forecast for the next similar request</value></data>
+  <data name="RequestForecastUnavailable" xml:space="preserve"><value>Requires the first call and a completed request on the same model.</value></data>
+  <data name="NoFinishedRequests" xml:space="preserve"><value>No finished requests yet.</value></data>
+  <data name="InsufficientData" xml:space="preserve"><value>Not enough data</value></data>
+  <data name="GraphSingleStep" xml:space="preserve"><value>One step · {0} input tokens</value></data>
+  <data name="PaceUnavailable" xml:space="preserve"><value>15-minute pace · Not enough data</value></data>
+  <data name="QuotaForecastUnavailable" xml:space="preserve"><value>Request estimate · Not enough data</value></data>
+  <data name="LastStepUnavailable" xml:space="preserve"><value>Last step · No recorded usage</value></data>
+  <data name="LastStepDetails" xml:space="preserve"><value>Last step · {0} uncached · {1} cached · {2} output · {3} reasoning</value></data>
+</root>

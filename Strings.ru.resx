@@ -1,0 +1,293 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <data name="ActiveRequest" xml:space="preserve">
+    <value>В работе · {0} выз. · {1} экв. · {2}</value>
+  </data>
+  <data name="AwaitingUsage" xml:space="preserve">
+    <value>Ожидаем данные о токенах</value>
+  </data>
+  <data name="BrowseJournal" xml:space="preserve">
+    <value>Выберите журнал Codex</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Закрыть</value>
+  </data>
+  <data name="Context" xml:space="preserve">
+    <value>Контекст</value>
+  </data>
+  <data name="ContextOverhead" xml:space="preserve">
+    <value>Контекстные издержки · {0}</value>
+  </data>
+  <data name="ContextOverheadTooltip" xml:space="preserve">
+    <value>Оценка доли стоимости входа сверх первого вызова сессии с учётом кеша. В превышение могут входить новые инструкции и результаты инструментов.</value>
+  </data>
+  <data name="Demo" xml:space="preserve">
+    <value>ДЕМО</value>
+  </data>
+  <data name="DemoJournal" xml:space="preserve">
+    <value>Деможурнал</value>
+  </data>
+  <data name="DemoModel" xml:space="preserve">
+    <value>Демо-модель</value>
+  </data>
+  <data name="Details" xml:space="preserve">
+    <value>Подробности</value>
+  </data>
+  <data name="DetailsTitle" xml:space="preserve">
+    <value>Codex Live Monitor — Подробности</value>
+  </data>
+  <data name="DisableDemo" xml:space="preserve">
+    <value>Выключить деморежим</value>
+  </data>
+  <data name="EmptyJournal" xml:space="preserve">
+    <value>В выбранном журнале нет доступных данных</value>
+  </data>
+  <data name="EstimatedRequests" xml:space="preserve">
+    <value>≈ {0:N0} запр.</value>
+  </data>
+  <data name="Exit" xml:space="preserve">
+    <value>Выход</value>
+  </data>
+  <data name="ExtraCost" xml:space="preserve">
+    <value>перерасход</value>
+  </data>
+  <data name="FiveHours" xml:space="preserve">
+    <value>5 часов</value>
+  </data>
+  <data name="FollowLatest" xml:space="preserve">
+    <value>Следить за последним активным</value>
+  </data>
+  <data name="HighContext" xml:space="preserve">
+    <value>Контекст ≥ 80% окна · завершите подзадачу</value>
+  </data>
+  <data name="HighQuotaUsage" xml:space="preserve">
+    <value>Высокий расход 5-часовой квоты</value>
+  </data>
+  <data name="InputPerStep" xml:space="preserve">
+    <value>Входные токены по шагам</value>
+  </data>
+  <data name="InputSpike" xml:space="preserve">
+    <value>Скачок некешированного входа · проверьте последний шаг</value>
+  </data>
+  <data name="InvalidJournal" xml:space="preserve">
+    <value>Выберите журнал rollout-*.jsonl из папки сессий Codex.</value>
+  </data>
+  <data name="JournalFilter" xml:space="preserve">
+    <value>Журналы Codex (rollout-*.jsonl)|rollout-*.jsonl</value>
+  </data>
+  <data name="JournalListFailed" xml:space="preserve">
+    <value>Не удалось прочитать список журналов</value>
+  </data>
+  <data name="JournalMetadata" xml:space="preserve">
+    <value>{0:dd.MM.yyyy HH:mm} · {1:N0} КБ</value>
+  </data>
+  <data name="JournalUnavailable" xml:space="preserve">
+    <value>Журнал временно недоступен · повтор через 2 с</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Язык</value>
+  </data>
+  <data name="LastStep" xml:space="preserve">
+    <value>Последний шаг · {0} вне кеша · {1} выход{2}</value>
+  </data>
+  <data name="LastTenRequests" xml:space="preserve">
+    <value>Последние 10 запросов</value>
+  </data>
+  <data name="LatestJournal" xml:space="preserve">
+    <value>Последний журнал</value>
+  </data>
+  <data name="LoadingJournals" xml:space="preserve">
+    <value>Загружаем журналы…</value>
+  </data>
+  <data name="MeanCost" xml:space="preserve">
+    <value>Средняя стоимость · за 5 — {0} экв.{1}</value>
+  </data>
+  <data name="MeanTwenty" xml:space="preserve">
+    <value> · за 20 — {0} экв.</value>
+  </data>
+  <data name="Minimize" xml:space="preserve">
+    <value>Свернуть</value>
+  </data>
+  <data name="NewChat" xml:space="preserve">
+    <value>Новый чат · {0} → {1} экв. · {2} {3}{4}</value>
+  </data>
+  <data name="NewChatTooltip" xml:space="preserve">
+    <value>Прогноз следующего похожего запроса. База · первый вызов сессии + 4K токенов на перенос контекста.</value>
+  </data>
+  <data name="NoJournals" xml:space="preserve">
+    <value>Журналы не найдены</value>
+  </data>
+  <data name="NoRequestBoundaries" xml:space="preserve">
+    <value>В журнале пока нет границ запросов</value>
+  </data>
+  <data name="NoReset" xml:space="preserve">
+    <value>Нет данных о сбросе</value>
+  </data>
+  <data name="NoSavings" xml:space="preserve">
+    <value>экономия не ожидается</value>
+  </data>
+  <data name="OlderJournal" xml:space="preserve">
+    <value>Выбрать более ранний журнал…</value>
+  </data>
+  <data name="Pace" xml:space="preserve">
+    <value>Темп за 15 мин · {0:0.00} п.п./мин</value>
+  </data>
+  <data name="Payback" xml:space="preserve">
+    <value>Окупаемость · {0}</value>
+  </data>
+  <data name="PaybackRequest" xml:space="preserve">
+    <value>с {0:0}-го запроса</value>
+  </data>
+  <data name="PaybackTooltip" xml:space="preserve">
+    <value>Когда накопленная экономия превысит стоимость холодного кеша первого вызова. Оценка для похожих запросов при неизменных размере контекста и доле кеша.</value>
+  </data>
+  <data name="PickJournal" xml:space="preserve">
+    <value>Выбрать журнал сессии</value>
+  </data>
+  <data name="Pin" xml:space="preserve">
+    <value>Закрепить поверх окон</value>
+  </data>
+  <data name="QuotaDelta" xml:space="preserve">
+    <value>Δ квоты · 5 ч {0} · 7 д {1} п.п.</value>
+  </data>
+  <data name="QuotaEstimateTooltip" xml:space="preserve">
+    <value>Остаток квоты делится на медианный расход запроса той же модели.</value>
+  </data>
+  <data name="QuotaReset" xml:space="preserve">
+    <value>Сброс {0} ({1:dd.MM HH:mm})</value>
+  </data>
+  <data name="ResetDays" xml:space="preserve"><value>через {0} д {1} ч {2} мин</value></data>
+  <data name="ResetHours" xml:space="preserve"><value>через {0} ч {1} мин</value></data>
+  <data name="ResetMinutes" xml:space="preserve"><value>через {0} мин</value></data>
+  <data name="ResetDue" xml:space="preserve"><value>по расписанию</value></data>
+  <data name="CopyStatistics" xml:space="preserve"><value>Скопировать статистику</value></data>
+  <data name="CopyFailed" xml:space="preserve">
+    <value>Не удалось скопировать статистику в буфер обмена.</value>
+  </data>
+  <data name="RemainingQuotas" xml:space="preserve">
+    <value>Остатки квот</value>
+  </data>
+  <data name="RequestAborted" xml:space="preserve">
+    <value>Прерван</value>
+  </data>
+  <data name="RequestCalls" xml:space="preserve">
+    <value>Вызовы</value>
+  </data>
+  <data name="RequestCost" xml:space="preserve">
+    <value>Стоимость</value>
+  </data>
+  <data name="RequestCostTooltip" xml:space="preserve">
+    <value>Стоимость в экв. токенах · вход ×1 · кеш ×0,1 · выход ×4</value>
+  </data>
+  <data name="RequestMissingEnd" xml:space="preserve">
+    <value>Нет конца</value>
+  </data>
+  <data name="RequestQuotaDelta" xml:space="preserve">
+    <value>Δ 5 ч / 7 д, п.п.</value>
+  </data>
+  <data name="RequestStart" xml:space="preserve">
+    <value>Старт</value>
+  </data>
+  <data name="RequestTime" xml:space="preserve">
+    <value>Время</value>
+  </data>
+  <data name="ResetBeforeLimit" xml:space="preserve">
+    <value> · сброс раньше лимита</value>
+  </data>
+  <data name="Savings" xml:space="preserve">
+    <value>экономия</value>
+  </data>
+  <data name="Seconds" xml:space="preserve">
+    <value>{0:0.#} с</value>
+  </data>
+  <data name="SelectedJournal" xml:space="preserve">
+    <value>Журнал · {0}</value>
+  </data>
+  <data name="Session" xml:space="preserve">
+    <value>Сессия</value>
+  </data>
+  <data name="SessionCache" xml:space="preserve">
+    <value>Кеш за сессию</value>
+  </data>
+  <data name="SessionInput" xml:space="preserve">
+    <value>Вход за сессию</value>
+  </data>
+  <data name="SessionRequests" xml:space="preserve">
+    <value>Запросы сессии</value>
+  </data>
+  <data name="SevenDays" xml:space="preserve">
+    <value>7 дней</value>
+  </data>
+  <data name="ShortContext" xml:space="preserve">
+    <value>Конт.  </value>
+  </data>
+  <data name="ShortFiveHours" xml:space="preserve">
+    <value>5 ч</value>
+  </data>
+  <data name="ShortSevenDays" xml:space="preserve">
+    <value>7 д</value>
+  </data>
+  <data name="StartWithWindows" xml:space="preserve">
+    <value>Запускать при входе в Windows</value>
+  </data>
+  <data name="StartupFailed" xml:space="preserve">
+    <value>Не удалось изменить настройку автозапуска.</value>
+  </data>
+  <data name="StartupUnavailable" xml:space="preserve">
+    <value>Настройка автозапуска недоступна</value>
+  </data>
+  <data name="SystemLanguage" xml:space="preserve">
+    <value>Системный язык</value>
+  </data>
+  <data name="ToggleDemo" xml:space="preserve">
+    <value>Переключить деморежим</value>
+  </data>
+  <data name="ToggleWidget" xml:space="preserve">
+    <value>Показать / скрыть виджет</value>
+  </data>
+  <data name="UnknownModel" xml:space="preserve">
+    <value>Модель неизвестна</value>
+  </data>
+  <data name="Unpin" xml:space="preserve">
+    <value>Открепить поверх окон</value>
+  </data>
+  <data name="UntilLimit" xml:space="preserve">
+    <value> · до лимита ≈ {0:0} мин</value>
+  </data>
+  <data name="UsageSteps" xml:space="preserve">
+    <value>Шаги с расходом</value>
+  </data>
+  <data name="WaitingForJournal" xml:space="preserve">
+    <value>Ожидаем журнал Codex</value>
+  </data>
+  <data name="WaitingForQuota" xml:space="preserve">
+    <value>Ждём новый снимок</value>
+  </data>
+  <data name="WidgetTooltip" xml:space="preserve">
+    <value>Нажмите для подробностей или перетащите</value>
+  </data>
+  <data name="GlobalStatistics" xml:space="preserve"><value>Статистика по всем локальным журналам</value></data>
+  <data name="GlobalLoading" xml:space="preserve"><value>Чтение журналов…</value></data>
+  <data name="GlobalEmpty" xml:space="preserve"><value>В журналах нет завершённых запросов.</value></data>
+  <data name="GlobalUnknownVersion" xml:space="preserve"><value>версия неизвестна</value></data>
+  <data name="GlobalVersion" xml:space="preserve"><value>Codex {0} · завершено запросов: {1:N0}</value></data>
+  <data name="GlobalRequest" xml:space="preserve"><value>На запрос · {0:0.##} внутр. выз. · {1:0.#} с</value></data>
+  <data name="GlobalQuota" xml:space="preserve"><value>{0} · {1} п.п./запрос · {2} п.п./активный ч (замеров: {3:N0})</value></data>
+  <data name="GlobalNoQuota" xml:space="preserve"><value>{0} · нет сопоставимых замеров квоты</value></data>
+  <data name="RequestMeans" xml:space="preserve"><value>Средняя стоимость (экв. токены) · За 5: {0} · За 20: {1}</value></data>
+  <data name="NextRequestForecast" xml:space="preserve"><value>Прогноз для следующего похожего запроса</value></data>
+  <data name="RequestForecastUnavailable" xml:space="preserve"><value>Нужны первый вызов и завершённый запрос на той же модели.</value></data>
+  <data name="NoFinishedRequests" xml:space="preserve"><value>Завершённых запросов пока нет.</value></data>
+  <data name="InsufficientData" xml:space="preserve"><value>Мало данных</value></data>
+  <data name="GraphSingleStep" xml:space="preserve"><value>Один шаг · {0} входных токенов</value></data>
+  <data name="PaceUnavailable" xml:space="preserve"><value>Темп за 15 мин · Мало данных</value></data>
+  <data name="QuotaForecastUnavailable" xml:space="preserve"><value>Прогноз запросов · Мало данных</value></data>
+  <data name="LastStepUnavailable" xml:space="preserve"><value>Последний шаг · Нет данных о расходе</value></data>
+  <data name="LastStepDetails" xml:space="preserve"><value>Последний шаг · {0} вне кеша · {1} из кеша · {2} выход · {3} рассуждения</value></data>
+</root>
