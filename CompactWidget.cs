@@ -31,6 +31,7 @@ sealed class CompactWidget : Window
 
     private Point? press;
     private System.Drawing.Point? anchor;
+    private (string Display, double Left, double Bottom)? relativePosition;
     private bool dragging;
     private bool legacyPosition;
     private bool pinned;
@@ -94,9 +95,7 @@ sealed class CompactWidget : Window
             finally { dragging = false; }
             if (!preview && GetWindowRect(new WindowInteropHelper(this).Handle, out var position))
             {
-                anchor = position.Bounds.Location;
-                legacyPosition = false;
-                SavePosition(anchor.Value);
+                SavePosition(Forms.Screen.FromRectangle(position.Bounds), position.Bounds);
             }
         };
         MouseLeftButtonUp += (_, _) =>
@@ -116,7 +115,7 @@ sealed class CompactWidget : Window
         string alert = error ? T("JournalUnavailable") : AlertText(snapshot?.Alert(now));
         var contextRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         contextRow.Children.Add(Label(T("ShortContext").TrimEnd() + " ", 11, MutedColor));
-        string value = share.Length > 0 ? $"{context} · {share}" : context;
+        string value = share.Length > 0 ? $"{context} \u00B7 {share}" : context;
         contextRow.Children.Add(Label(value, 11, fill >= .8 ? Amber : ForegroundColor, bold: true));
         if (alert.Length > 0) contextRow.Children.Add(Label("  !", 11, Amber, bold: true));
         var row = new StackPanel { Orientation = Orientation.Horizontal };
@@ -143,7 +142,7 @@ sealed class CompactWidget : Window
         void AddQuota(string title, double? percent)
         {
             row.Children.Add(Label(title.TrimEnd() + " ", 11, MutedColor));
-            row.Children.Add(Label(percent is { } value ? value.ToString("0.#", FormattingCulture) + "%" : "—",
+            row.Children.Add(Label(percent is { } value ? value.ToString("0.#", FormattingCulture) + "%" : "\u2014",
                 11, percent is null ? MutedColor : percent <= 15 ? Amber : Mint, bold: true));
         }
     }
@@ -155,45 +154,44 @@ sealed class CompactWidget : Window
         if (!GetWindowRect(handle, out var current)) return;
         if (!pinned) pinned = VirtualDesktops.TryPinWindow(handle);
 
-        var primary = FindWindow("Shell_TrayWnd", null);
-        if (!GetWindowRect(primary, out var taskbar)) return;
-
-        var edge = primary;
-        var screen = Forms.Screen.FromRectangle(taskbar.Bounds).Bounds;
-        if (anchor is { } position)
-        {
-            var target = Forms.Screen.FromPoint(position).Bounds;
-            for (var secondary = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_SecondaryTrayWnd", null);
-                secondary != IntPtr.Zero && screen != target;
-                secondary = FindWindowEx(IntPtr.Zero, secondary, "Shell_SecondaryTrayWnd", null))
-            {
-                if (!GetWindowRect(secondary, out var candidate) ||
-                    Forms.Screen.FromRectangle(candidate.Bounds).Bounds != target) continue;
-                edge = secondary;
-                taskbar = candidate;
-                screen = target;
-            }
-        }
-
+        var primary = Forms.Screen.PrimaryScreen ?? Forms.Screen.FromHandle(handle);
+        var display = primary;
         int width = current.Right - current.Left;
         int height = current.Bottom - current.Top;
-        int x, y;
-        if (anchor is { } saved)
+        if (anchor is { } saved && width > 0 && height > 0)
         {
-            screen = Forms.Screen.FromPoint(saved).Bounds;
-            x = saved.X - (legacyPosition ? width / 2 : 0);
-            y = saved.Y - (legacyPosition ? height / 2 : 0);
+            anchor = null;
+            var oldBounds = new Rectangle(saved.X - (legacyPosition ? width / 2 : 0),
+                saved.Y - (legacyPosition ? height / 2 : 0), width, height);
+            var oldDisplay = Array.Find(Forms.Screen.AllScreens, screen => screen.Bounds.Contains(oldBounds));
+            if (oldDisplay is not null) SavePosition(oldDisplay, oldBounds);
         }
-        else
+
+        if (relativePosition is { } position)
+            display = Array.Find(Forms.Screen.AllScreens, screen => screen.DeviceName == position.Display) ?? primary;
+
+        var bounds = display.Bounds;
+        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+        // The reference placement was 158 px from the left and 9 px from the bottom at 150%.
+        int x = bounds.Left + (int)Math.Round(Math.Min(bounds.Width, (relativePosition?.Left ?? 105) * dpi.DpiScaleX));
+        int y = bounds.Bottom - height - (int)Math.Round(Math.Min(bounds.Height, (relativePosition?.Bottom ?? 6) * dpi.DpiScaleY));
+        x = Math.Clamp(x, bounds.Left, Math.Max(bounds.Left, bounds.Right - width));
+        y = Math.Clamp(y, bounds.Top, Math.Max(bounds.Top, bounds.Bottom - height));
+
+        var edge = FindWindow("Shell_TrayWnd", null);
+        if (!display.Primary)
         {
-            var bar = taskbar.Bounds;
-            int inset = (int)Math.Round(150 * System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX);
-            (x, y) = bar.Width >= bar.Height
-                ? (bar.Left + inset - width / 2, bar.Top + (bar.Height - height) / 2)
-                : (bar.Left + (bar.Width - width) / 2, bar.Top + 100 - height / 2);
+            edge = IntPtr.Zero;
+            for (var secondary = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_SecondaryTrayWnd", null);
+                secondary != IntPtr.Zero;
+                secondary = FindWindowEx(IntPtr.Zero, secondary, "Shell_SecondaryTrayWnd", null))
+            {
+                if (!GetWindowRect(secondary, out var bar) ||
+                    Forms.Screen.FromRectangle(bar.Bounds).DeviceName != display.DeviceName) continue;
+                edge = secondary;
+                break;
+            }
         }
-        x = Math.Clamp(x, screen.Left, Math.Max(screen.Left, screen.Right - width));
-        y = Math.Clamp(y, screen.Top, Math.Max(screen.Top, screen.Bottom - height));
 
         bool behindTaskbar = false;
         for (var above = GetWindow(handle, PreviousWindow); above != IntPtr.Zero; above = GetWindow(above, PreviousWindow))
@@ -206,11 +204,23 @@ sealed class CompactWidget : Window
             SetWindowPos(handle, TopmostWindow, x, y, 0, 0, NoSizeOrActivation);
     }
 
-    private static (System.Drawing.Point? Position, bool Legacy) ReadPosition()
+    private (System.Drawing.Point? Position, bool Legacy) ReadPosition()
     {
         try
         {
             string saved = File.ReadAllText(PositionFile);
+            const string relativePrefix = "bottom-left:";
+            if (saved.StartsWith(relativePrefix, StringComparison.Ordinal))
+            {
+                var fields = saved[relativePrefix.Length..].Split(',');
+                if (fields.Length == 3 &&
+                    double.TryParse(fields[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double left) &&
+                    double.TryParse(fields[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double bottom) &&
+                    double.IsFinite(left) && left >= 0 && double.IsFinite(bottom) && bottom >= 0)
+                    relativePosition = (fields[0], left, bottom);
+                return (null, false);
+            }
+
             const string prefix = "top-left:";
             bool legacy = !saved.StartsWith(prefix, StringComparison.Ordinal);
             var parts = (legacy ? saved : saved[prefix.Length..]).Split(',');
@@ -220,15 +230,20 @@ sealed class CompactWidget : Window
                 return (new System.Drawing.Point(x, y), legacy);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException) { }
-        return (new System.Drawing.Point(93, 1040), false);
+        return (null, false);
     }
 
-    private static void SavePosition(System.Drawing.Point position)
+    private void SavePosition(Forms.Screen screen, Rectangle position)
     {
+        anchor = null;
+        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+        double left = Math.Max(0, position.Left - screen.Bounds.Left) / dpi.DpiScaleX;
+        double bottom = Math.Max(0, screen.Bounds.Bottom - position.Bottom) / dpi.DpiScaleY;
+        relativePosition = (screen.DeviceName, left, bottom);
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(PositionFile)!);
-            File.WriteAllText(PositionFile, FormattableString.Invariant($"top-left:{position.X},{position.Y}"));
+            File.WriteAllText(PositionFile, FormattableString.Invariant($"bottom-left:{screen.DeviceName},{left},{bottom}"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException) { }
     }

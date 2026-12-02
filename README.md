@@ -37,12 +37,12 @@ The current desktop app uses Windows-only WPF, WinForms, and Windows APIs. macOS
 
 ## Controls
 
-- Click the widget to open the dashboard, or drag it to move it. Its position is saved between runs. On first launch it sits 60 pixels from the left edge and 10 pixels above the bottom of the primary work area.
+- Click the widget to open the dashboard, or drag it to move it. Its position is saved between runs. On first launch it sits about 105 logical pixels from the left edge and 6 above the bottom edge of the primary display.
 - Closing the dashboard leaves the widget and tray icon running. The tray menu can show or hide the widget, switch data sources, or quit.
 - The pushpin toggles whether the dashboard stays above other windows. It is enabled by default.
 - **DEMO** appears when sample data is active. Click it to return to session logs.
 - Click the journal name in the dashboard header to choose a session or switch back to **Follow the most recent journal**.
-- In live mode, select **Statistics across local journals** to open the panel with aggregate request and quota metrics.
+- In live mode, select **Statistics across local journals** to open the panel with aggregate request and quota metrics. It opens toward the center of the display from the dashboard’s nearest corner, and the dashboard grows vertically away from that corner.
 
 Use the language button immediately to the left of the pushpin to choose **System language**, **English**, or **Русский**. The default follows the Windows display language, with English used for system languages other than Russian. Your choice is saved between launches.
 
