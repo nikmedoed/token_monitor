@@ -31,7 +31,7 @@ Release builds check GitHub at startup and offer **Check for updates** in the tr
 
 ## GitHub Actions builds
 
-**Windows builds** runs on pushes to `main`, pull requests, and manual dispatch. To download the ZIP and Setup packages for either architecture, open the run's **Summary** and scroll to **Artifacts**. These CI builds use version `0.0.0`. A push of a version tag such as `v0.0.2` builds that version and publishes all four packages to GitHub Releases after the builds and x64 installation check succeed. Builds are unsigned.
+**Windows builds** automatically runs when you push a version tag such as `v0.0.2`. Once the builds and x64 installation check pass, GitHub Releases gets the portable ZIP and Setup installer for Windows x64 and ARM64. For a test build, run the workflow manually on a branch and download the `0.0.0` packages from the run's **Summary** under **Artifacts**. Builds are unsigned.
 
 The current desktop app uses Windows-only WPF, WinForms, and Windows APIs. macOS and Linux require porting the desktop shell before adding builds.
 
