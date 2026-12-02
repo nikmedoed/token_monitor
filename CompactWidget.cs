@@ -114,7 +114,7 @@ sealed class CompactWidget : Window
         var five = quota?.Five;
         double? remaining = RemainingPercent(five, now);
         AddQuota(T("ShortFiveHours"), remaining);
-        double? forecast = error ? null : snapshot?.Requests.RemainingRequests(remaining, five, weekly: false, snapshot.Model);
+        double? forecast = error ? null : snapshot?.RemainingRequests(remaining, five, weekly: false);
         if (forecast is { } count)
             row.Children.Add(Label(" " + T("EstimatedRequests", count), 11, MutedColor));
         row.Children.Add(Label("  |  ", 11, MutedColor));

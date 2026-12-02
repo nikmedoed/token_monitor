@@ -7,7 +7,7 @@
     <value>2.0</value>
   </resheader>
   <data name="ActiveRequest" xml:space="preserve">
-    <value>В работе · {0} выз. · {1} экв. · {2}</value>
+    <value>В работе · {0} выз. · {1} · {2}</value>
   </data>
   <data name="AwaitingUsage" xml:space="preserve">
     <value>Ожидаем данные о токенах</value>
@@ -49,7 +49,7 @@
     <value>В выбранном журнале нет доступных данных</value>
   </data>
   <data name="EstimatedRequests" xml:space="preserve">
-    <value>≈ {0:N0} запр.</value>
+    <value>≈{0:N0} rq</value>
   </data>
   <data name="Exit" xml:space="preserve">
     <value>Выход</value>
@@ -105,20 +105,14 @@
   <data name="LoadingJournals" xml:space="preserve">
     <value>Загружаем журналы…</value>
   </data>
-  <data name="MeanCost" xml:space="preserve">
-    <value>Средняя стоимость · за 5 — {0} экв.{1}</value>
-  </data>
-  <data name="MeanTwenty" xml:space="preserve">
-    <value> · за 20 — {0} экв.</value>
-  </data>
   <data name="Minimize" xml:space="preserve">
     <value>Свернуть</value>
   </data>
   <data name="NewChat" xml:space="preserve">
-    <value>Новый чат · {0} → {1} экв. · {2} {3}{4}</value>
+    <value>Новый чат · {0} → {1} · {2} {3}{4}</value>
   </data>
   <data name="NewChatTooltip" xml:space="preserve">
-    <value>Прогноз следующего похожего запроса. База · первый вызов сессии + 4K токенов на перенос контекста.</value>
+    <value>Первый вызов сессии + 4K токенов переноса. Число будущих вызовов и объём вывода оценены по последнему запросу.</value>
   </data>
   <data name="NoJournals" xml:space="preserve">
     <value>Журналы не найдены</value>
@@ -183,7 +177,7 @@
     <value>Стоимость</value>
   </data>
   <data name="RequestCostTooltip" xml:space="preserve">
-    <value>Стоимость в экв. токенах · вход ×1 · кеш ×0,1 · выход ×4</value>
+    <value>Расчётные кредиты · ставки моделей Standard</value>
   </data>
   <data name="RequestMissingEnd" xml:space="preserve">
     <value>Нет конца</value>
@@ -196,9 +190,6 @@
   </data>
   <data name="RequestTime" xml:space="preserve">
     <value>Время</value>
-  </data>
-  <data name="ResetBeforeLimit" xml:space="preserve">
-    <value> · сброс раньше лимита</value>
   </data>
   <data name="Savings" xml:space="preserve">
     <value>экономия</value>
@@ -276,12 +267,12 @@
   <data name="GlobalLoading" xml:space="preserve"><value>Чтение журналов…</value></data>
   <data name="GlobalEmpty" xml:space="preserve"><value>В журналах нет завершённых запросов.</value></data>
   <data name="GlobalUnknownVersion" xml:space="preserve"><value>версия неизвестна</value></data>
-  <data name="GlobalVersion" xml:space="preserve"><value>Codex {0} · завершено запросов: {1:N0}</value></data>
-  <data name="GlobalRequest" xml:space="preserve"><value>На запрос · {0:0.##} внутр. выз. · {1:0.#} с</value></data>
+  <data name="GlobalVersion" xml:space="preserve"><value>{0} · {1} · {2:N0} запросов</value></data>
+  <data name="GlobalRequest" xml:space="preserve"><value>Медиана / P90 · вызовы {0} · секунды {1} · кредиты ≈ {2}</value></data>
   <data name="GlobalQuota" xml:space="preserve"><value>{0} · {1} п.п./запрос · {2} п.п./активный ч (замеров: {3:N0})</value></data>
   <data name="GlobalNoQuota" xml:space="preserve"><value>{0} · нет сопоставимых замеров квоты</value></data>
-  <data name="RequestMeans" xml:space="preserve"><value>Средняя стоимость (экв. токены) · За 5: {0} · За 20: {1}</value></data>
-  <data name="NextRequestForecast" xml:space="preserve"><value>Прогноз для следующего похожего запроса</value></data>
+  <data name="RequestMeans" xml:space="preserve"><value>Средняя стоимость по всем чатам · 5 запросов {0} · 20 запросов {1}</value></data>
+  <data name="NextRequestForecast" xml:space="preserve"><value>Приблизительный прогноз смены чата</value></data>
   <data name="RequestForecastUnavailable" xml:space="preserve"><value>Нужны первый вызов и завершённый запрос на той же модели.</value></data>
   <data name="NoFinishedRequests" xml:space="preserve"><value>Завершённых запросов пока нет.</value></data>
   <data name="InsufficientData" xml:space="preserve"><value>Мало данных</value></data>
@@ -290,4 +281,13 @@
   <data name="QuotaForecastUnavailable" xml:space="preserve"><value>Прогноз запросов · Мало данных</value></data>
   <data name="LastStepUnavailable" xml:space="preserve"><value>Последний шаг · Нет данных о расходе</value></data>
   <data name="LastStepDetails" xml:space="preserve"><value>Последний шаг · {0} вне кеша · {1} из кеша · {2} выход · {3} рассуждения</value></data>
+  <data name="GlobalPeriod" xml:space="preserve"><value>Первый / последний запрос · {0:g} / {1:g}</value></data>
+  <data name="GlobalUnknownEffort" xml:space="preserve"><value>effort неизвестен</value></data>
+  <data name="PercentilePair" xml:space="preserve"><value>{0:0.###} / {1:0.###}</value></data>
+  <data name="CodexVersion" xml:space="preserve"><value>Codex {0}</value></data>
+  <data name="GlobalConcentration" xml:space="preserve"><value>Концентрация расхода</value></data>
+  <data name="GlobalCreditShare" xml:space="preserve"><value>Доля расчётных кредитов у 10% самых дорогих · {0} (оценено {1:N0} из {2:N0} запросов)</value></data>
+  <data name="GlobalDurationShare" xml:space="preserve"><value>Доля суммарного времени у 10% самых долгих · {0}</value></data>
+  <data name="GlobalCallThresholds" xml:space="preserve"><value>Более 10 вызовов · {0} / более 20 · {1}</value></data>
+  <data name="GlobalDurationThresholds" xml:space="preserve"><value>Дольше 3 мин · {0} / дольше 5 мин · {1}</value></data>
 </root>

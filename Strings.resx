@@ -7,7 +7,7 @@
     <value>2.0</value>
   </resheader>
   <data name="ActiveRequest" xml:space="preserve">
-    <value>In progress · {0} calls · {1} eq. · {2}</value>
+    <value>In progress · {0} calls · {1} · {2}</value>
   </data>
   <data name="AwaitingUsage" xml:space="preserve">
     <value>Waiting for token usage</value>
@@ -49,7 +49,7 @@
     <value>No data in the selected journal</value>
   </data>
   <data name="EstimatedRequests" xml:space="preserve">
-    <value>≈ {0:N0} requests</value>
+    <value>≈{0:N0} rq</value>
   </data>
   <data name="Exit" xml:space="preserve">
     <value>Exit</value>
@@ -105,20 +105,14 @@
   <data name="LoadingJournals" xml:space="preserve">
     <value>Loading journals…</value>
   </data>
-  <data name="MeanCost" xml:space="preserve">
-    <value>Average cost · last 5 — {0} eq.{1}</value>
-  </data>
-  <data name="MeanTwenty" xml:space="preserve">
-    <value> · last 20 — {0} eq.</value>
-  </data>
   <data name="Minimize" xml:space="preserve">
     <value>Minimize</value>
   </data>
   <data name="NewChat" xml:space="preserve">
-    <value>New chat · {0} → {1} eq. · {2} {3}{4}</value>
+    <value>New chat · {0} → {1} · {2} {3}{4}</value>
   </data>
   <data name="NewChatTooltip" xml:space="preserve">
-    <value>Estimate for the next similar request. Uses the first call of this session plus 4K handoff tokens.</value>
+    <value>Uses the first session call plus 4K handoff tokens. Future call count and output are estimated from the last request.</value>
   </data>
   <data name="NoJournals" xml:space="preserve">
     <value>No journals found</value>
@@ -183,7 +177,7 @@
     <value>Cost</value>
   </data>
   <data name="RequestCostTooltip" xml:space="preserve">
-    <value>Token-equivalent cost · input ×1 · cache ×0.1 · output ×4</value>
+    <value>Estimated credits · model-specific Standard rates</value>
   </data>
   <data name="RequestMissingEnd" xml:space="preserve">
     <value>Missing end event</value>
@@ -196,9 +190,6 @@
   </data>
   <data name="RequestTime" xml:space="preserve">
     <value>Time</value>
-  </data>
-  <data name="ResetBeforeLimit" xml:space="preserve">
-    <value> · resets before the limit</value>
   </data>
   <data name="Savings" xml:space="preserve">
     <value>savings</value>
@@ -276,12 +267,12 @@
   <data name="GlobalLoading" xml:space="preserve"><value>Reading journals…</value></data>
   <data name="GlobalEmpty" xml:space="preserve"><value>No completed requests in the journals.</value></data>
   <data name="GlobalUnknownVersion" xml:space="preserve"><value>unknown</value></data>
-  <data name="GlobalVersion" xml:space="preserve"><value>Codex {0} · completed requests: {1:N0}</value></data>
-  <data name="GlobalRequest" xml:space="preserve"><value>Per request · {0:0.##} internal calls · {1:0.#} s</value></data>
+  <data name="GlobalVersion" xml:space="preserve"><value>{0} · {1} · {2:N0} requests</value></data>
+  <data name="GlobalRequest" xml:space="preserve"><value>Median / P90 · calls {0} · seconds {1} · credits ≈ {2}</value></data>
   <data name="GlobalQuota" xml:space="preserve"><value>{0} · {1} pp/request · {2} pp/active h ({3:N0} samples)</value></data>
   <data name="GlobalNoQuota" xml:space="preserve"><value>{0} · no comparable quota samples</value></data>
-  <data name="RequestMeans" xml:space="preserve"><value>Mean request cost (eq. tokens) · Last 5: {0} · Last 20: {1}</value></data>
-  <data name="NextRequestForecast" xml:space="preserve"><value>Forecast for the next similar request</value></data>
+  <data name="RequestMeans" xml:space="preserve"><value>Mean cost across chats · 5 requests {0} · 20 requests {1}</value></data>
+  <data name="NextRequestForecast" xml:space="preserve"><value>Approximate fresh-chat forecast</value></data>
   <data name="RequestForecastUnavailable" xml:space="preserve"><value>Requires the first call and a completed request on the same model.</value></data>
   <data name="NoFinishedRequests" xml:space="preserve"><value>No finished requests yet.</value></data>
   <data name="InsufficientData" xml:space="preserve"><value>Not enough data</value></data>
@@ -290,4 +281,13 @@
   <data name="QuotaForecastUnavailable" xml:space="preserve"><value>Request estimate · Not enough data</value></data>
   <data name="LastStepUnavailable" xml:space="preserve"><value>Last step · No recorded usage</value></data>
   <data name="LastStepDetails" xml:space="preserve"><value>Last step · {0} uncached · {1} cached · {2} output · {3} reasoning</value></data>
+  <data name="GlobalPeriod" xml:space="preserve"><value>First / last request · {0:g} / {1:g}</value></data>
+  <data name="GlobalUnknownEffort" xml:space="preserve"><value>unknown effort</value></data>
+  <data name="PercentilePair" xml:space="preserve"><value>{0:0.###} / {1:0.###}</value></data>
+  <data name="CodexVersion" xml:space="preserve"><value>Codex {0}</value></data>
+  <data name="GlobalConcentration" xml:space="preserve"><value>Resource concentration</value></data>
+  <data name="GlobalCreditShare" xml:space="preserve"><value>Share of estimated credits used by the costliest 10% · {0} ({1:N0} of {2:N0} requests priced)</value></data>
+  <data name="GlobalDurationShare" xml:space="preserve"><value>Share of total request time used by the longest 10% · {0}</value></data>
+  <data name="GlobalCallThresholds" xml:space="preserve"><value>Over 10 calls · {0} / over 20 · {1}</value></data>
+  <data name="GlobalDurationThresholds" xml:space="preserve"><value>Over 3 min · {0} / over 5 min · {1}</value></data>
 </root>

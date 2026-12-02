@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Threading;
@@ -19,7 +20,7 @@ sealed class MonitorWindow
 
     private readonly LogReader reader;
     private readonly GlobalStatistics globalStatistics;
-    private GlobalVersionStatistics[]? global;
+    private GlobalUsage? global;
     private bool globalDirty = true;
     private readonly string sessions;
     private FileSystemWatcher? watcher;
@@ -29,7 +30,7 @@ sealed class MonitorWindow
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly Forms.NotifyIcon? tray;
     private readonly Forms.ContextMenuStrip? trayMenu;
-    private bool demo, busy, detailsTopmost = true;
+    private bool demo, busy;
     private DetailsWindow? detailsWindow;
     private CompactWidget? widget;
     private bool HasVisibleWindow => detailsWindow?.IsVisible == true || widget?.IsVisible == true;
@@ -182,7 +183,7 @@ sealed class MonitorWindow
     {
         if (preview is null || compactOnly)
         {
-            widget = new CompactWidget(preview is not null, () => ShowDetails());
+            widget = new CompactWidget(preview is not null, () => ShowDetails(preview is not null));
             Build(demo ? DemoTime : DateTimeOffset.Now);
             widget.Show();
         }
@@ -277,11 +278,10 @@ sealed class MonitorWindow
                     var result = await Task.Run(() => reader.Refresh(journal));
                     if (demo == useDemo && journal == selectedJournal) snapshot = result;
                 }
-                if (detailsWindow is not null && globalDirty)
+                if (globalDirty)
                 {
                     globalDirty = false;
-                    var result = await Task.Run(globalStatistics.Refresh);
-                    if (global is null || !global.SequenceEqual(result)) global = result;
+                    global = await Task.Run(() => globalStatistics.Refresh(now));
                 }
             }
             error = false;
@@ -309,17 +309,17 @@ sealed class MonitorWindow
         var now = DateTimeOffset.Now;
         TimeSpan? delay = null;
         if (demo) delay = TimeSpan.FromSeconds(2);
-        else if (dirty || (detailsWindow is not null && globalDirty && !error)) delay = TimeSpan.FromMilliseconds(350);
+        else if (dirty || (globalDirty && !error)) delay = TimeSpan.FromMilliseconds(350);
         else if (error) delay = TimeSpan.FromSeconds(2);
         else if (watcher is null) delay = TimeSpan.FromMinutes(1);
-        else if (snapshot?.Quota is { } quota)
+        else if (DisplaySnapshot() is { Quota: { } quota } current)
         {
             var deadlines = new[]
             {
                 quota.Five is { } five ? DateTimeOffset.FromUnixTimeSeconds(five.Resets) : now,
                 quota.Week is { } week ? DateTimeOffset.FromUnixTimeSeconds(week.Resets) : now,
-                detailsWindow is not null && snapshot.Rate(now) is not null
-                    ? snapshot.Quotas.First(p => p.Time >= now.AddMinutes(-15) &&
+                detailsWindow is not null && current.Rate(now) is not null
+                    ? current.Quotas.First(p => p.Time >= now.AddMinutes(-15) &&
                         p.Five?.Resets == quota.Five?.Resets && p.Five!.Used <= quota.Five!.Used).Time.AddMinutes(15)
                     : now
             };
@@ -334,12 +334,29 @@ sealed class MonitorWindow
         timer.Start();
     }
 
+    private Snapshot? DisplaySnapshot()
+    {
+        if (demo || snapshot is not { } local || global?.Accounts.GetValueOrDefault(local.Account) is not { } account)
+            return snapshot;
+        return local with
+        {
+            Quotas = account.Quotas,
+            AccountUsage = account,
+            Requests = local.Requests with
+            {
+                Active = local.Requests.Active is { } active ? account.Timeline.WithBaseline(active) : null,
+                Finished = local.Requests.Finished.Select(account.Timeline.WithBaseline).ToArray()
+            }
+        };
+    }
+
     private void Build(DateTimeOffset now)
     {
-        widget?.Render(snapshot, now, error);
+        var current = DisplaySnapshot();
+        widget?.Render(current, now, error);
         if (detailsWindow is not { } details || journalPicker.IsOpen || details.IsLanguageMenuOpen) return;
 
-        details.Render(snapshot, now, error, demo, selectedJournal, demo ? [] : global, SwitchSource,
+        details.Render(current, now, error, demo, selectedJournal, demo ? null : global, SwitchSource,
             anchor => journalPicker.Open(anchor, details, demo, selectedJournal, SelectJournal,
                 RenderCurrent));
     }
@@ -366,13 +383,12 @@ sealed class MonitorWindow
             return;
         }
 
-        var details = new DetailsWindow(preview, detailsTopmost);
+        var details = new DetailsWindow(preview);
         detailsWindow = details;
         details.LanguageSelected += ChangeLanguage;
         details.LanguageMenuClosed += RenderCurrent;
         details.Closed += (_, _) =>
         {
-            detailsTopmost = details.Topmost;
             detailsWindow = null;
             Schedule();
         };

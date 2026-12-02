@@ -28,23 +28,33 @@ sealed class DetailsWindow : Window
     private static readonly string PositionFile = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Codex Live Monitor", "details-position.txt");
+    private static readonly string TopmostFile = Path.Combine(
+        Path.GetDirectoryName(PositionFile)!, "details-topmost.txt");
+    private static bool? savedTopmost;
     private const uint MoveWithoutResizingOrActivating = 0x0015;
+    private const int EnterSizeMove = 0x0231;
     private const int ExitSizeMove = 0x0232;
     private const double DetailsWidth = 472;
     private const double StatisticsWidth = 472;
+    private const double DefaultRightMargin = 20;
+    private const double DefaultBottomMargin = 16;
 
     private ScrollViewer? detailsScroll;
     private ScrollViewer? statisticsScroll;
     private ContextMenu? languageMenu;
     private bool showStatistics;
+    private bool useDefaultPosition;
+    private Point? moveOrigin;
+    private readonly bool preview;
     private double expandedWidth = DetailsWidth + StatisticsWidth;
 
     public bool IsLanguageMenuOpen => languageMenu?.IsOpen == true;
     public event Action? LanguageMenuClosed;
     public event Action<UiLanguage>? LanguageSelected;
 
-    public DetailsWindow(bool preview, bool topmost)
+    public DetailsWindow(bool preview)
     {
+        this.preview = preview;
         Icon = BitmapFrame.Create(IconUri);
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.CanMinimize;
@@ -59,7 +69,7 @@ sealed class DetailsWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ShowInTaskbar = !preview;
         ShowActivated = !preview;
-        Topmost = topmost;
+        Topmost = preview || (savedTopmost ??= ReadTopmost());
         Background = BackgroundColor;
         Foreground = ForegroundColor;
         FontFamily = new FontFamily("Segoe UI");
@@ -67,9 +77,33 @@ sealed class DetailsWindow : Window
         if (!preview) RememberPosition();
     }
 
+    private static bool ReadTopmost()
+    {
+        try
+        {
+            return !bool.TryParse(File.ReadAllText(TopmostFile), out bool topmost) || topmost;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            return true;
+        }
+    }
+
+    private void SaveTopmost()
+    {
+        savedTopmost = Topmost;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(TopmostFile)!);
+            File.WriteAllText(TopmostFile, Topmost.ToString());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException) { }
+    }
+
     private void RememberPosition()
     {
-        var position = ReadPosition() ?? new System.Drawing.Point(1431, 460);
+        var position = ReadPosition();
+        useDefaultPosition = position is null;
         WindowStartupLocation = WindowStartupLocation.Manual;
         SourceInitialized += (_, _) =>
         {
@@ -78,25 +112,56 @@ sealed class DetailsWindow : Window
         };
         Loaded += (_, _) =>
         {
-            var area = System.Windows.Forms.Screen.FromPoint(position).WorkingArea;
+            if (position is not { } saved)
+            {
+                AnchorToWorkArea();
+                return;
+            }
+            var area = System.Windows.Forms.Screen.FromPoint(saved).WorkingArea;
             var origin = PointToScreen(new Point());
             var scale = VisualTreeHelper.GetDpi(this);
             int visibleWidth = (int)Math.Ceiling(72 * scale.DpiScaleX);
             int captionHeight = (int)Math.Ceiling(36 * scale.DpiScaleY);
-            int x = Math.Clamp(position.X, area.Left, Math.Max(area.Left, area.Right - visibleWidth));
-            int y = Math.Clamp(position.Y, area.Top, Math.Max(area.Top, area.Bottom - captionHeight));
+            int x = Math.Clamp(saved.X, area.Left, Math.Max(area.Left, area.Right - visibleWidth));
+            int y = Math.Clamp(saved.Y, area.Top, Math.Max(area.Top, area.Bottom - captionHeight));
             if (origin.X != x || origin.Y != y)
                 SetWindowPos(new WindowInteropHelper(this).Handle, IntPtr.Zero, x, y, 0, 0,
                     MoveWithoutResizingOrActivating);
         };
+        SizeChanged += (_, _) => AnchorToWorkArea();
+    }
+
+    private void AnchorToWorkArea()
+    {
+        if (!useDefaultPosition || !IsLoaded || moveOrigin is not null || WindowState != WindowState.Normal) return;
+
+        var handle = new WindowInteropHelper(this).Handle;
+        var area = System.Windows.Forms.Screen.PrimaryScreen?.WorkingArea ??
+            System.Windows.Forms.Screen.FromHandle(handle).WorkingArea;
+        var scale = VisualTreeHelper.GetDpi(this);
+        int x = Math.Max(area.Left, area.Right - (int)Math.Round((ActualWidth + DefaultRightMargin) * scale.DpiScaleX));
+        int y = Math.Max(area.Top, area.Bottom - (int)Math.Round((ActualHeight + DefaultBottomMargin) * scale.DpiScaleY));
+        var origin = PointToScreen(new Point());
+        if (origin.X != x || origin.Y != y)
+            SetWindowPos(handle, IntPtr.Zero, x, y, 0, 0, MoveWithoutResizingOrActivating);
     }
 
     private IntPtr SavePositionAfterMove(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (message != ExitSizeMove || !IsLoaded || WindowState != WindowState.Normal)
+        if (!IsLoaded || WindowState != WindowState.Normal)
             return IntPtr.Zero;
+        if (message == EnterSizeMove) moveOrigin = PointToScreen(new Point());
+        if (message != ExitSizeMove) return IntPtr.Zero;
 
         var origin = PointToScreen(new Point());
+        var previous = moveOrigin;
+        moveOrigin = null;
+        if (origin == previous)
+        {
+            AnchorToWorkArea();
+            return IntPtr.Zero;
+        }
+        useDefaultPosition = false;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(PositionFile)!);
@@ -124,7 +189,7 @@ sealed class DetailsWindow : Window
     private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
 
     public void Render(Snapshot? snapshot, DateTimeOffset now, bool error, bool demo,
-        string? selectedJournal, GlobalVersionStatistics[]? global, Func<Task> switchSource, Func<Button, Task> openJournalMenu)
+        string? selectedJournal, GlobalUsage? global, Func<Task> switchSource, Func<Button, Task> openJournalMenu)
     {
         Title = T("DetailsTitle");
         var latest = snapshot?.Latest;
@@ -186,8 +251,10 @@ sealed class DetailsWindow : Window
 
         string model = demo && snapshot is not null ? T("DemoModel") : snapshot?.Model is { Length: > 0 } value ? value : T("UnknownModel");
         string effort = snapshot?.Effort is { Length: > 0 } level ? " · " + level : "";
-        string time = latest is null ? "" : $" · {latest.Time.ToOffset(now.Offset):HH:mm:ss}";
-        var modelText = Label(model + effort + time, 11, MutedColor);
+        string time = latest is null ? "" : $"{latest.Time.ToOffset(now.Offset):HH:mm:ss} · ";
+        string engine = snapshot is null ? "" : " · " + T("CodexVersion",
+            snapshot.Version.Length > 0 ? snapshot.Version : T("GlobalUnknownVersion"));
+        var modelText = Label(time + model + effort + engine, 11, MutedColor);
         modelText.TextAlignment = TextAlignment.Right;
         modelText.VerticalAlignment = VerticalAlignment.Center;
         overviewLine.Children.Add(modelText);
@@ -245,23 +312,19 @@ sealed class DetailsWindow : Window
             TimeSpan.FromDays(7), new Thickness(4, 0, 0, 0), statistics));
         body.Children.Add(quotas);
 
-        double? RemainingRequests(Limit? limit, bool weekly) => snapshot?.Requests.RemainingRequests(
-            RemainingPercent(limit, now), limit, weekly, snapshot.Model);
+        double? RemainingRequests(Limit? limit, bool weekly) => snapshot?.RemainingRequests(
+            RemainingPercent(limit, now), limit, weekly);
 
         double? rate = snapshot?.Rate(now);
         string pace = rate is { } currentRate ? T("Pace", currentRate) : T("PaceUnavailable");
-        if (rate is > 0 && five is not null)
-        {
-            double remaining = Math.Max(0, 100 - five.Used) / rate.Value;
-            double untilReset = (DateTimeOffset.FromUnixTimeSeconds(five.Resets) - now).TotalMinutes;
-            pace += remaining < untilReset ? T("UntilLimit", Math.Ceiling(remaining)) : T("ResetBeforeLimit");
-        }
-        body.Children.Add(Label(pace, 11, MutedColor, top: 2));
+        var exhaustion = snapshot?.MinutesUntilLimit(now);
+        if (exhaustion is { } minutes) pace += T("UntilLimit", Math.Ceiling(minutes));
+        body.Children.Add(Label(pace, 11, exhaustion is null ? MutedColor : Amber, top: 2));
         statistics.Add(pace);
         body.Children.Add(new Border { Height = 1, Background = ColorOf("#354659"), Margin = new Thickness(0, 7, 0, 0) });
         statistics.Add("");
         int requestSectionStart = body.Children.Count;
-        RequestDetails.AppendTo(body, snapshot?.Requests, now);
+        RequestDetails.AppendTo(body, snapshot?.Requests, snapshot?.AccountUsage, now);
         foreach (var row in body.Children.Cast<UIElement>().Skip(requestSectionStart))
         {
             if (row is TextBlock line) statistics.Add(line.Text);
@@ -279,7 +342,7 @@ sealed class DetailsWindow : Window
         double maxBodyHeight = Math.Max(100, SystemParameters.WorkArea.Height - 62);
         if (!demo)
         {
-            var globalLines = GlobalLines(global).ToArray();
+            var globalLines = GlobalLines(global, demo, now.Offset).ToArray();
             statistics.Add("");
             statistics.AddRange(globalLines.Select(line => line.Text));
 
@@ -359,22 +422,44 @@ sealed class DetailsWindow : Window
 
     }
 
-    private static IEnumerable<(string Text, bool Heading)> GlobalLines(GlobalVersionStatistics[]? global)
+    private static IEnumerable<(string Text, bool Heading)> GlobalLines(GlobalUsage? global, bool demo, TimeSpan offset)
     {
         yield return (T("GlobalStatistics"), true);
-        if (global is null || global.Length == 0)
+        if (global is null || global.Versions.Length == 0)
         {
-            yield return (T(global is null ? "GlobalLoading" : "GlobalEmpty"), false);
+            yield return (T(global is null && !demo ? "GlobalLoading" : "GlobalEmpty"), false);
             yield break;
         }
-        foreach (var version in global)
+        if (global.Concentration is { } concentration)
         {
-            yield return (T("GlobalVersion", version.Version.Length > 0 ? version.Version : T("GlobalUnknownVersion"),
-                version.Count), true);
-            yield return (T("GlobalRequest", version.Calls, version.Seconds), false);
-            yield return (Quota(T("FiveHours"), version.Five), false);
-            yield return (Quota(T("SevenDays"), version.Week), false);
+            yield return (T("GlobalConcentration"), true);
+            yield return (T("GlobalCreditShare", Percent(concentration.CreditShare), concentration.PricedCount, concentration.Count), false);
+            yield return (T("GlobalDurationShare", Percent(concentration.DurationShare)), false);
+            yield return (T("GlobalCallThresholds", Percent(concentration.OverTenCalls), Percent(concentration.OverTwentyCalls)), false);
+            yield return (T("GlobalDurationThresholds", Percent(concentration.OverThreeMinutes), Percent(concentration.OverFiveMinutes)), false);
         }
+        foreach (var version in global.Versions.GroupBy(row => row.Version))
+        {
+            yield return (T("CodexVersion", version.Key.Length > 0 ? version.Key : T("GlobalUnknownVersion")), true);
+            yield return (T("GlobalPeriod", version.Min(row => row.First).ToOffset(offset),
+                version.Max(row => row.Last).ToOffset(offset)), false);
+            bool multipleGroups = version.Skip(1).Any();
+            foreach (var group in version)
+            {
+                yield return (T("GlobalVersion", group.Model.Length > 0 ? group.Model : T("UnknownModel"),
+                    group.Effort.Length > 0 ? group.Effort : T("GlobalUnknownEffort"), group.Count), true);
+                if (multipleGroups)
+                    yield return (T("GlobalPeriod", group.First.ToOffset(offset), group.Last.ToOffset(offset)), false);
+                yield return (T("GlobalRequest", Pair(group.Calls), Pair(group.Seconds), Pair(group.Cost)), false);
+                yield return (Quota(T("FiveHours"), group.Five), false);
+                yield return (Quota(T("SevenDays"), group.Week), false);
+            }
+        }
+
+        static string Percent(double? share) => share?.ToString("P1", FormattingCulture) ?? "—";
+
+        static string Pair(Percentiles? metrics) => metrics is null ? "—" :
+            T("PercentilePair", metrics.Median, metrics.P90);
 
         static string Quota(string title, GlobalQuotaStatistics? quota) =>
             quota?.Text(title) ?? T("GlobalNoQuota", title);
@@ -388,6 +473,7 @@ sealed class DetailsWindow : Window
         double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
         expandedWidth = Math.Min(DetailsWidth + StatisticsWidth,
             Math.Max(DetailsWidth + 160, area.Width / scale));
+        if (useDefaultPosition) return;
         int width = (int)Math.Ceiling(expandedWidth * scale);
         int x = Math.Clamp((int)Math.Round(origin.X), area.Left, Math.Max(area.Left, area.Right - width));
         if (x != (int)Math.Round(origin.X))
@@ -423,6 +509,7 @@ sealed class DetailsWindow : Window
         pin.Click += (_, _) =>
         {
             Topmost = !Topmost;
+            if (!preview) SaveTopmost();
             UpdatePin();
         };
         UpdatePin();

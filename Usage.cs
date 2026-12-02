@@ -12,10 +12,22 @@ enum UsageAlert { AwaitingUsage, HighQuotaUsage, HighContext, InputSpike }
 record Usage(long Input, long Cached, long Output, long Reasoning, long Total);
 record Limit(double Used, long Resets);
 record Sample(DateTimeOffset Time, Usage? Last, Usage? Total, long Window, Limit? Five, Limit? Week);
-record Snapshot(string Model, string Effort, Sample[] Calls, Sample[] Quotas, long CallCount, RequestHistory Requests)
+record Snapshot(string Model, string Effort, Sample[] Calls, Sample[] Quotas, long CallCount, RequestHistory Requests, string Version = "", string Account = "")
 {
+    public AccountUsage? AccountUsage { get; init; }
+
+    public double? RemainingRequests(double? remaining, Limit? limit, bool weekly) =>
+        RequestHistory.RemainingRequests(AccountUsage?.Comparable ?? Requests.RecentCompleted, remaining, limit, weekly, Model);
+
     public Sample? Latest => Calls.LastOrDefault();
     public Sample? Quota => Quotas.LastOrDefault();
+
+    public double? MinutesUntilLimit(DateTimeOffset now)
+    {
+        if (Quota?.Five is not { } five || Rate(now) is not double rate || rate <= 0) return null;
+        double minutes = Math.Max(0, 100 - five.Used) / rate;
+        return minutes < (DateTimeOffset.FromUnixTimeSeconds(five.Resets) - now).TotalMinutes ? minutes : null;
+    }
 
     public double? Rate(DateTimeOffset now)
     {
@@ -30,9 +42,9 @@ record Snapshot(string Model, string Effort, Sample[] Calls, Sample[] Quotas, lo
 
     public UsageAlert? Alert(DateTimeOffset now)
     {
-        if (Latest?.Last is not { } last) return UsageAlert.AwaitingUsage;
         if (Quota?.Five is { Used: >= 85 } five && five.Resets > now.ToUnixTimeSeconds())
             return UsageAlert.HighQuotaUsage;
+        if (Latest?.Last is not { } last) return UsageAlert.AwaitingUsage;
         if (Latest.Window > 0 && last.Input >= Latest.Window * .8)
             return UsageAlert.HighContext;
         var previous = Calls.SkipLast(1).TakeLast(8)
@@ -53,7 +65,7 @@ record JournalEntry(string Path, string Project, string Model, DateTime Updated,
     }
 }
 
-sealed class LogReader(string directory, Dictionary<string, JournalRequest>? completed = null)
+sealed class LogReader(string directory, Dictionary<string, JournalRequest>? completed = null, List<Sample>? quotaIndex = null)
 {
     private string? path;
     private DateTime lastWrite;
@@ -65,6 +77,7 @@ sealed class LogReader(string directory, Dictionary<string, JournalRequest>? com
     private RequestTracker requests = new();
     private Snapshot? snapshot;
     private string version = "";
+    public string Account { get; private set; } = "";
     private bool subagent;
 
     internal IEnumerable<FileInfo> Files() => Directory.Exists(directory)
@@ -126,11 +139,12 @@ sealed class LogReader(string directory, Dictionary<string, JournalRequest>? com
             calls.Clear();
             callCount = 0;
             completed?.Clear();
-            version = "";
+            version = Account = "";
+            quotaIndex?.Clear();
             subagent = false;
-            requests = completed is null ? new() : new((id, request, baseline, fiveTime, weekTime) =>
+            requests = completed is null ? new() : new((id, request) =>
             {
-                if (!subagent) completed.TryAdd(id, new(id, version, request, baseline, fiveTime, weekTime));
+                if (!subagent) completed.TryAdd(id, new(id, version, Account, request));
             });
             quotas.Clear();
             model = effort = "";
@@ -164,7 +178,7 @@ sealed class LogReader(string directory, Dictionary<string, JournalRequest>? com
                 if (row.IndexOf("\"token_count\""u8) >= 0 || row.IndexOf("\"turn_context\""u8) >= 0 ||
                     row.IndexOf("\"task_started\""u8) >= 0 || row.IndexOf("\"task_complete\""u8) >= 0 ||
                     row.IndexOf("\"turn_aborted\""u8) >= 0 ||
-                    (completed is not null && row.IndexOf("\"session_meta\""u8) >= 0))
+                    row.IndexOf("\"session_meta\""u8) >= 0)
                     Parse(Encoding.UTF8.GetString(row).TrimStart('\uFEFF'));
                 position += line.Length + 1;
                 line.SetLength(0);
@@ -172,7 +186,7 @@ sealed class LogReader(string directory, Dictionary<string, JournalRequest>? com
             }
         }
 
-        if (changed) snapshot = new(model, effort, calls.ToArray(), quotas.ToArray(), callCount, requests.History());
+        if (changed) snapshot = new(model, effort, calls.ToArray(), quotas.ToArray(), callCount, requests.History(), version, Account);
         return snapshot;
     }
 
@@ -183,9 +197,11 @@ sealed class LogReader(string directory, Dictionary<string, JournalRequest>? com
             using var doc = JsonDocument.Parse(line);
             var root = doc.RootElement;
             var payload = Get(root, "payload");
-            if (Str(root, "type") == "session_meta" && completed is not null)
+            if (Str(root, "type") == "session_meta")
             {
                 version = Str(payload, "cli_version") ?? "";
+                Account = Str(payload, "creator_account_id") ?? "";
+                changed = true;
                 var source = Get(payload, "source");
                 subagent = Get(source, "subagent").ValueKind != JsonValueKind.Undefined ||
                     Str(payload, "source") == "subagent";
@@ -194,10 +210,10 @@ sealed class LogReader(string directory, Dictionary<string, JournalRequest>? com
             if (Str(root, "type") == "turn_context")
             {
                 var nextModel = Str(payload, "model") ?? model;
-                var nextEffort = Str(payload, "effort") ?? effort;
+                var nextEffort = Str(payload, "effort") ?? Str(Get(Get(payload, "collaboration_mode"), "settings"), "reasoning_effort") ?? "";
                 changed |= nextModel != model || nextEffort != effort;
                 (model, effort) = (nextModel, nextEffort);
-                requests.SetModel(Str(payload, "turn_id"), model);
+                requests.SetContext(Str(payload, "turn_id"), model, effort);
                 return;
             }
 
@@ -215,7 +231,7 @@ sealed class LogReader(string directory, Dictionary<string, JournalRequest>? com
                     if ((rootId is null || rootId == turnId) && Str(attribution, "parent_turn_id") is null &&
                         (trigger is null or "composer"))
                     {
-                        requests.Start(turnId, time, quotas.LastOrDefault(), model);
+                        requests.Start(turnId, time, quotas.LastOrDefault(), model, effort);
                         changed = true;
                     }
                 }
@@ -240,6 +256,7 @@ sealed class LogReader(string directory, Dictionary<string, JournalRequest>? com
             }
             if (sample.Five is not null || sample.Week is not null)
             {
+                if (!subagent) quotaIndex?.Add(new(sample.Time, null, null, 0, sample.Five, sample.Week));
                 quotas.Enqueue(sample);
                 while (quotas.Count > 1 && quotas.Peek().Time < time.AddMinutes(-15))
                     quotas.Dequeue();
@@ -307,6 +324,6 @@ static class Demo
             if (i % 2 == 1) requests.End(id, point.Time.AddSeconds(5), RequestStatus.Completed);
             previous = point;
         }
-        return new(DemoModel, "High", samples.ToArray(), samples.ToArray(), samples.Count, requests.History());
+        return new(DemoModel, "High", samples.ToArray(), samples.ToArray(), samples.Count, requests.History(), "0.171.0");
     }
 }

@@ -10,7 +10,7 @@ namespace TokenMonitor;
 
 static class RequestDetails
 {
-    public static void AppendTo(StackPanel body, RequestHistory? history, DateTimeOffset now)
+    public static void AppendTo(StackPanel body, RequestHistory? history, AccountUsage? account, DateTimeOffset now)
     {
         var heading = Label(T("SessionRequests"), 12, ForegroundColor, bold: true, top: 5);
         body.Children.Add(heading);
@@ -78,7 +78,7 @@ static class RequestDetails
             body.Children.Add(Label(T(history?.Active is null ? "NoRequestBoundaries" : "NoFinishedRequests"), 11, MutedColor));
         }
 
-        string Mean(int count) => history?.MeanCost(count) is { } cost ? CostText(cost) : "—";
+        string Mean(int count) => CostText(AccountUsage.MeanCost(account?.Recent ?? history?.RecentCompleted ?? [], count));
     }
 
     private static Grid RequestRow(string[] values, Brush brush)
@@ -95,7 +95,7 @@ static class RequestDetails
         return row;
     }
 
-    private static string CostText(double value) => Short((long)Math.Round(value));
+    private static string CostText(double? value) => value?.ToString("0.###", FormattingCulture) ?? "—";
     private static string Points(double? value) => value?.ToString("0.##", FormattingCulture) ?? "—";
     private static string Duration(RequestSummary item)
     {

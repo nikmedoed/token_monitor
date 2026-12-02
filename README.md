@@ -1,6 +1,8 @@
 # Codex Live Monitor
 
-Codex Live Monitor is a Windows dashboard for tracking context usage, token history, recent requests, and remaining five-hour and weekly quotas. It also estimates how much a fresh chat might save.
+Codex Live Monitor is a Windows tray app with a compact widget and a dashboard. It tracks context usage, token history, recent requests, and remaining five-hour and weekly quotas. The dashboard estimates how much a fresh chat might save and shows how much of the recorded spend comes from the most expensive requests.
+
+The screenshots below use sample data.
 
 ![Compact widget](compact-demo.png)
 
@@ -28,6 +30,8 @@ To update the installed copy, exit from the tray menu and rerun the installer.
 - Closing the dashboard leaves the widget and tray icon running. The tray menu can show or hide the widget, switch data sources, or quit.
 - The pushpin toggles whether the dashboard stays above other windows. It is enabled by default.
 - **DEMO** appears when sample data is active. Click it to return to session logs.
+- Click the journal name in the dashboard header to choose a session or switch back to **Follow the most recent journal**.
+- In live mode, select **Statistics across local journals** to open the panel with aggregate request and quota metrics.
 
 Use the language button immediately to the left of the pushpin to choose **System language**, **English**, or **Русский**. The default follows the Windows display language, with English used for system languages other than Russian. Your choice is saved between launches.
 
@@ -57,11 +61,23 @@ dotnet run --project .\TokenMonitor.csproj -- --demo --language en --preview com
 
 ## Data and estimates
 
-The monitor watches `%CODEX_HOME%\sessions`, or `%USERPROFILE%\.codex\sessions` when `CODEX_HOME` is unset. It follows the most recently modified rollout log and may switch sessions when multiple chats are active. It reads model, token, and quota fields locally without sending network requests or accessing credentials.
+The monitor watches `%CODEX_HOME%\sessions`, or `%USERPROFILE%\.codex\sessions` when `CODEX_HOME` is unset. By default, it follows the most recently modified rollout log. Select a journal to keep the dashboard on a specific chat. Account history and global statistics also include archived sessions. The monitor reads model, token, and quota fields locally without sending network requests or accessing credentials.
 
 - **Context** shows input tokens from the latest recorded step and their share of the model's context window. Usage steps are events where cumulative token usage changed.
-- **Quotas** show the remaining share from the latest recorded snapshots. Once a quota resets, it shows a dash until a new snapshot arrives. The pace estimate uses up to 15 minutes of snapshots within the same quota window and requires at least two minutes of observations.
+- **Quotas** use measurements across active and archived chats for the selected account. After a reset, the monitor waits for a new measurement. The five-hour pace uses at least two minutes of observations from the last 15 minutes within one reset window. A projected exhaustion time appears only if it precedes the reset.
 - **Alerts** appear at 85% use of the five-hour quota, 80% context occupancy, or when uncached input reaches at least 10,000 tokens and triples the median of the preceding 4–8 steps.
-- **Requests** include the active request and up to ten recent requests. Counts are based on recorded usage changes. An asterisk marks an interruption or a missing end event. Weighted usage is uncached input × 1 + cached input × 0.1 + output × 4, in input-token equivalents.
-- **Quota change per request** compares the last snapshot during the request with a snapshot from up to 15 minutes before it started, provided both share a reset time. Other concurrent sessions may also contribute to the change.
-- **Fresh-chat forecast** compares the latest successfully completed request with a new chat on the same model. It starts with the session's first input size plus 4,000 handoff tokens and assumes a cold cache for the first call. Later calls use the comparable request's call count, cache share, and total output.
+- **Requests** show the active request and up to ten recent requests in the selected chat. An asterisk marks an interruption or a missing end event. The rolling averages for the last 5 and 20 completed requests and the remaining-request estimate use account history across chats. A quota label such as `≈10 rq` means approximately ten requests remain.
+- **Quota change per request** uses the last measurement before the request and the last measurement during it, within one reset window. Measurements may come from different journals. Concurrent chats can contribute to the displayed change. The statistics and remaining-request estimate exclude overlapping measurement intervals.
+- **Global statistics** group completed requests by the Codex CLI version recorded in the journal, model, and reasoning effort. They show the first and last request starts and linearly interpolated medians and P90s for duration, estimated credits, and internal calls.
+- **Resource concentration** shows the share of estimated credits used by the costliest 10% and the share of total request time used by the longest 10%. It also shows the share of completed requests with more than 10 or 20 internal calls or lasting more than 3 or 5 minutes. Each top 10% count rounds up to a whole request. The credit share uses requests with a cost estimate and displays how many were priced.
+- **Fresh-chat forecast** is approximate. It starts with the session's first input size plus 4,000 handoff tokens. The estimate uses a cold cache for the first call and projects call count, cache share, and output from the latest completed request on the same model.
+
+Estimated cost uses [OpenAI's Standard credit rates](https://help.openai.com/en/articles/11481834-chatgpt-rate-card-business-enterpriseedu-credit-based-pricing) as a proxy. The estimate and the measured quota change are independent. Models without a configured rate display a dash.
+
+To apply date-specific rates, create `%LOCALAPPDATA%\Codex Live Monitor\credit-rates.json` and restart the monitor. Rates are in credits per million tokens. The latest applicable entry wins, using the request's UTC start date. The bundled rates serve as a baseline for older requests.
+
+```json
+[
+  {"model": "gpt-6.2-sol", "from": "2026-12-02", "input": 50, "cached": 2.5, "output": 250}
+]
+```
