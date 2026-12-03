@@ -67,15 +67,28 @@ sealed partial class DetailsWindow
             var primary = System.Windows.Forms.Screen.PrimaryScreen ??
                 System.Windows.Forms.Screen.FromHandle(handle);
             var dpi = VisualTreeHelper.GetDpi(this);
-            if (position is { } saved)
+            if (position is { } saved && saved.Display is not null)
             {
-                var screen = System.Windows.Forms.Screen.FromPoint(saved);
+                anchorScreen = Array.Find(System.Windows.Forms.Screen.AllScreens,
+                    screen => screen.DeviceName == saved.Display) ?? primary;
+                var area = anchorScreen.WorkingArea;
+                anchorRight = saved.Right;
+                anchorBottom = saved.Bottom;
+                corner = new System.Drawing.Point(
+                    anchorRight ? area.Right - Math.Clamp(saved.Point.X, 0, area.Width) : area.Left + Math.Clamp(saved.Point.X, 0, area.Width),
+                    anchorBottom ? area.Bottom - Math.Clamp(saved.Point.Y, 0, area.Height) : area.Top + Math.Clamp(saved.Point.Y, 0, area.Height));
+            }
+            else if (position is { } legacy)
+            {
+                var savedPoint = legacy.Point;
+                var screen = System.Windows.Forms.Screen.FromPoint(savedPoint);
                 var area = screen.WorkingArea;
                 int width = (int)Math.Round(ActualWidth * dpi.DpiScaleX);
                 int height = (int)Math.Round(ActualHeight * dpi.DpiScaleY);
-                int x = Math.Clamp(saved.X, area.Left, Math.Max(area.Left, area.Right - width));
-                int y = Math.Clamp(saved.Y, area.Top, Math.Max(area.Top, area.Bottom - height));
+                int x = Math.Clamp(savedPoint.X, area.Left, Math.Max(area.Left, area.Right - width));
+                int y = Math.Clamp(savedPoint.Y, area.Top, Math.Max(area.Top, area.Bottom - height));
                 CaptureCorner(screen, x, y, width, height);
+                SaveCorner(screen);
             }
             else
             {
@@ -156,24 +169,39 @@ sealed partial class DetailsWindow
         var screen = System.Windows.Forms.Screen.FromRectangle(new System.Drawing.Rectangle(x, y, width, height));
         CaptureCorner(screen, x, y, width, height);
         RefreshPlacement();
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(PositionFile)!);
-            File.WriteAllText(PositionFile, FormattableString.Invariant($"{x},{y}"));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException) { }
+        SaveCorner(screen);
         return IntPtr.Zero;
     }
 
-    private static System.Drawing.Point? ReadPosition()
+    private void SaveCorner(System.Windows.Forms.Screen screen)
+    {
+        var area = screen.WorkingArea;
+        int horizontal = Math.Max(0, anchorRight ? area.Right - corner.X : corner.X - area.Left);
+        int vertical = Math.Max(0, anchorBottom ? area.Bottom - corner.Y : corner.Y - area.Top);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(PositionFile)!);
+            File.WriteAllText(PositionFile, FormattableString.Invariant(
+                $"{screen.DeviceName},{anchorRight},{anchorBottom},{horizontal},{vertical}"));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException) { }
+    }
+
+    private static (System.Drawing.Point Point, string? Display, bool Right, bool Bottom)? ReadPosition()
     {
         try
         {
             var parts = File.ReadAllText(PositionFile).Split(',');
+            if (parts.Length == 5 &&
+                bool.TryParse(parts[1], out bool right) &&
+                bool.TryParse(parts[2], out bool bottom) &&
+                int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int horizontal) &&
+                int.TryParse(parts[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out int vertical))
+                return (new System.Drawing.Point(horizontal, vertical), parts[0], right, bottom);
             if (parts.Length == 2 &&
                 int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int x) &&
                 int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int y))
-                return new System.Drawing.Point(x, y);
+                return (new System.Drawing.Point(x, y), null, false, false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException) { }
         return null;

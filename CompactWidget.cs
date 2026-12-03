@@ -37,7 +37,8 @@ sealed class CompactWidget : Window
 
     private Point? press;
     private System.Drawing.Point? anchor;
-    private (string Display, double Left, double Bottom)? relativePosition;
+    private (string Display, bool Right, bool Bottom, double Horizontal, double Vertical)? relativePosition;
+    private bool migrateBottomLeft;
     private bool dragging;
     private bool legacyPosition;
     private bool pinned;
@@ -236,10 +237,17 @@ sealed class CompactWidget : Window
         var bounds = display.Bounds;
         var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
         // The reference placement was 158 px from the left and 9 px from the bottom at 150%.
-        int x = bounds.Left + (int)Math.Round(Math.Min(bounds.Width, (relativePosition?.Left ?? 105) * dpi.DpiScaleX));
-        int y = bounds.Bottom - height - (int)Math.Round(Math.Min(bounds.Height, (relativePosition?.Bottom ?? 6) * dpi.DpiScaleY));
+        int horizontal = (int)Math.Round(Math.Min(bounds.Width, (relativePosition?.Horizontal ?? 105) * dpi.DpiScaleX));
+        int vertical = (int)Math.Round(Math.Min(bounds.Height, (relativePosition?.Vertical ?? 6) * dpi.DpiScaleY));
+        int x = relativePosition?.Right == true ? bounds.Right - width - horizontal : bounds.Left + horizontal;
+        int y = relativePosition?.Bottom != false ? bounds.Bottom - height - vertical : bounds.Top + vertical;
         x = Math.Clamp(x, bounds.Left, Math.Max(bounds.Left, bounds.Right - width));
         y = Math.Clamp(y, bounds.Top, Math.Max(bounds.Top, bounds.Bottom - height));
+        if (migrateBottomLeft && IsLoaded && width > 0 && height > 0 && display.DeviceName == relativePosition?.Display)
+        {
+            migrateBottomLeft = false;
+            SavePosition(display, new Rectangle(x, y, width, height));
+        }
 
         var edge = FindWindow("Shell_TrayWnd", null);
         if (!display.Primary)
@@ -272,6 +280,20 @@ sealed class CompactWidget : Window
         try
         {
             string saved = File.ReadAllText(PositionFile);
+            const string cornerPrefix = "corner:";
+            if (saved.StartsWith(cornerPrefix, StringComparison.Ordinal))
+            {
+                var fields = saved[cornerPrefix.Length..].Split(',');
+                if (fields.Length == 5 &&
+                    bool.TryParse(fields[1], out bool right) &&
+                    bool.TryParse(fields[2], out bool bottom) &&
+                    double.TryParse(fields[3], NumberStyles.Float, CultureInfo.InvariantCulture, out double horizontal) &&
+                    double.TryParse(fields[4], NumberStyles.Float, CultureInfo.InvariantCulture, out double vertical) &&
+                    double.IsFinite(horizontal) && horizontal >= 0 && double.IsFinite(vertical) && vertical >= 0)
+                    relativePosition = (fields[0], right, bottom, horizontal, vertical);
+                return (null, false);
+            }
+
             const string relativePrefix = "bottom-left:";
             if (saved.StartsWith(relativePrefix, StringComparison.Ordinal))
             {
@@ -280,7 +302,10 @@ sealed class CompactWidget : Window
                     double.TryParse(fields[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double left) &&
                     double.TryParse(fields[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double bottom) &&
                     double.IsFinite(left) && left >= 0 && double.IsFinite(bottom) && bottom >= 0)
-                    relativePosition = (fields[0], left, bottom);
+                {
+                    relativePosition = (fields[0], false, true, left, bottom);
+                    migrateBottomLeft = true;
+                }
                 return (null, false);
             }
 
@@ -299,14 +324,20 @@ sealed class CompactWidget : Window
     private void SavePosition(Forms.Screen screen, Rectangle position)
     {
         anchor = null;
+        migrateBottomLeft = false;
         var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
-        double left = Math.Max(0, position.Left - screen.Bounds.Left) / dpi.DpiScaleX;
-        double bottom = Math.Max(0, screen.Bounds.Bottom - position.Bottom) / dpi.DpiScaleY;
-        relativePosition = (screen.DeviceName, left, bottom);
+        int left = position.Left - screen.Bounds.Left;
+        int right = screen.Bounds.Right - position.Right;
+        int top = position.Top - screen.Bounds.Top;
+        int bottom = screen.Bounds.Bottom - position.Bottom;
+        double horizontal = Math.Max(0, Math.Min(left, right)) / dpi.DpiScaleX;
+        double vertical = Math.Max(0, Math.Min(top, bottom)) / dpi.DpiScaleY;
+        relativePosition = (screen.DeviceName, right < left, bottom < top, horizontal, vertical);
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(PositionFile)!);
-            File.WriteAllText(PositionFile, FormattableString.Invariant($"bottom-left:{screen.DeviceName},{left},{bottom}"));
+            File.WriteAllText(PositionFile, FormattableString.Invariant(
+                $"corner:{screen.DeviceName},{right < left},{bottom < top},{horizontal},{vertical}"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException) { }
     }
