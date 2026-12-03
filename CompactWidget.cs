@@ -41,6 +41,15 @@ sealed class CompactWidget : Window
     private readonly ResetOutline fiveOutline = new(FiveHourColor, rotated: false);
     private readonly ResetOutline weekOutline = new(SevenDayColor, rotated: true);
 
+    private readonly ToolTip quotaTooltip = new()
+    {
+        Placement = System.Windows.Controls.Primitives.PlacementMode.Top,
+        IsHitTestVisible = false
+    };
+    private string fiveTooltip = "";
+    private string weekTooltip = "";
+    private FrameworkElement? hoveredQuota;
+
     private Point? press;
     private System.Drawing.Point? anchor;
     private (string Display, bool Right, bool Bottom, double Horizontal, double Vertical)? relativePosition;
@@ -62,11 +71,18 @@ sealed class CompactWidget : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         UseLayoutRounding = true;
         Cursor = Cursors.Hand;
-        ToolTip = T("WidgetTooltip");
-        ToolTipService.SetInitialShowDelay(fiveLabel, 0);
-        ToolTipService.SetInitialShowDelay(weekLabel, 0);
-        ToolTipService.SetInitialShowDelay(fiveOutline, 0);
-        ToolTipService.SetInitialShowDelay(weekOutline, 0);
+        contextRow.ToolTip = T("WidgetTooltip");
+        quotaTooltip.PlacementTarget = this;
+        fiveLabel.Background = System.Windows.Media.Brushes.Transparent;
+        weekLabel.Background = System.Windows.Media.Brushes.Transparent;
+        BindQuotaHover(fiveLabel, weekly: false);
+        BindQuotaHover(fiveOutline, weekly: false);
+        BindQuotaHover(weekLabel, weekly: true);
+        BindQuotaHover(weekOutline, weekly: true);
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible) CloseQuotaTooltip();
+        };
 
         var quotaRow = new StackPanel { Orientation = Orientation.Horizontal };
         quotaRow.Children.Add(fiveLabel);
@@ -118,6 +134,7 @@ sealed class CompactWidget : Window
         }
         MouseLeftButtonDown += (_, e) =>
         {
+            CloseQuotaTooltip();
             press = e.GetPosition(this);
             CaptureMouse();
         };
@@ -160,15 +177,18 @@ sealed class CompactWidget : Window
         var five = quota?.Five;
         double? remaining = RemainingPercent(five, now);
         double? forecast = error ? null : snapshot?.RemainingRequests(remaining, five, weekly: false);
-        UpdateQuota(fiveLabel, fiveOutline, T("ShortFiveHours"), T("FiveHours"), five, TimeSpan.FromHours(5));
-        UpdateQuota(weekLabel, weekOutline, T("ShortSevenDays"), T("SevenDays"), quota?.Week, TimeSpan.FromDays(7));
+        fiveTooltip = UpdateQuota(fiveLabel, fiveOutline, T("ShortFiveHours"), T("FiveHours"), five, TimeSpan.FromHours(5));
+        weekTooltip = UpdateQuota(weekLabel, weekOutline, T("ShortSevenDays"), T("SevenDays"), quota?.Week, TimeSpan.FromDays(7));
+
+        if (hoveredQuota is not null)
+            quotaTooltip.Content = hoveredQuota == weekLabel || hoveredQuota == weekOutline ? weekTooltip : fiveTooltip;
 
         string tooltip = alert.Length == 0 ? T("WidgetTooltip") : alert;
-        ToolTip = forecast is { } count
+        contextRow.ToolTip = forecast is { } count
             ? tooltip + "\n" + T("EstimatedRequests", count) + "\n" + T("QuotaEstimateTooltip")
             : tooltip;
 
-        void UpdateQuota(TextBlock label, ResetOutline outline, string shortTitle, string title, Limit? limit, TimeSpan window)
+        string UpdateQuota(TextBlock label, ResetOutline outline, string shortTitle, string title, Limit? limit, TimeSpan window)
         {
             double? percent = RemainingPercent(limit, now);
             label.Text = shortTitle.TrimEnd() + " ";
@@ -190,9 +210,30 @@ sealed class CompactWidget : Window
                 fraction = Math.Clamp(untilReset / window, 0, 1);
             }
 
-            label.ToolTip = outline.ToolTip = title + "\n" + resetText;
             outline.UpdateProgress(fraction);
+            return title + "\n" + resetText;
         }
+    }
+
+    private void BindQuotaHover(FrameworkElement target, bool weekly)
+    {
+        target.MouseEnter += (_, e) =>
+        {
+            if (e.LeftButton == MouseButtonState.Pressed || dragging) return;
+            hoveredQuota = target;
+            quotaTooltip.Content = weekly ? weekTooltip : fiveTooltip;
+            quotaTooltip.IsOpen = true;
+        };
+        target.MouseLeave += (_, _) =>
+        {
+            if (hoveredQuota == target) CloseQuotaTooltip();
+        };
+    }
+
+    private void CloseQuotaTooltip()
+    {
+        hoveredQuota = null;
+        quotaTooltip.IsOpen = false;
     }
 
     private sealed class ResetOutline(Brush color, bool rotated) : FrameworkElement
