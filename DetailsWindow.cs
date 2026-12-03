@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shell;
@@ -21,6 +22,8 @@ sealed partial class DetailsWindow : Window
 {
     private const double DetailsWidth = 472;
     private const double StatisticsWidth = 472;
+    private const int DwmBorderColor = 34;
+    private static readonly SolidColorBrush OutlineColor = (SolidColorBrush)ColorOf("#354659");
 
     private ScrollViewer? detailsScroll;
     private ScrollViewer? statisticsScroll;
@@ -28,6 +31,7 @@ sealed partial class DetailsWindow : Window
     private bool showStatistics;
     private Action? updateStatisticsLayout;
     private readonly bool preview;
+    private bool nativeOutline;
 
     public bool IsLanguageMenuOpen => languageMenu?.IsOpen == true;
     public event Action? LanguageMenuClosed;
@@ -55,6 +59,15 @@ sealed partial class DetailsWindow : Window
         Foreground = ForegroundColor;
         FontFamily = new FontFamily("Segoe UI");
         UseLayoutRounding = true;
+        if (!preview && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+            SourceInitialized += (_, _) =>
+            {
+                var color = OutlineColor.Color;
+                int colorRef = color.R | (color.G << 8) | (color.B << 16);
+                nativeOutline = DwmSetWindowAttribute(new WindowInteropHelper(this).Handle,
+                    DwmBorderColor, in colorRef, sizeof(int)) == 0;
+                if (nativeOutline && Content is Border border) border.BorderBrush = Brushes.Transparent;
+            };
         if (!preview) RememberPosition();
     }
 
@@ -305,7 +318,8 @@ sealed partial class DetailsWindow : Window
         updateStatisticsLayout();
         Content = new Border
         {
-            Background = BackgroundColor, BorderBrush = ColorOf("#354659"), BorderThickness = new Thickness(1), Child = columns
+            Background = BackgroundColor, BorderBrush = nativeOutline ? Brushes.Transparent : OutlineColor,
+            BorderThickness = new Thickness(1), Child = columns
         };
         if (offset > 0) detailsScroll.ScrollToVerticalOffset(offset);
 
@@ -316,6 +330,9 @@ sealed partial class DetailsWindow : Window
         }
 
     }
+
+    [DllImport("dwmapi.dll", ExactSpelling = true)]
+    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, in int value, int size);
 
     private static IEnumerable<(string Text, bool Heading)> GlobalLines(GlobalUsage? global, bool demo, TimeSpan offset)
     {

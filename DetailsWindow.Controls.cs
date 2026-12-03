@@ -246,7 +246,7 @@ sealed partial class DetailsWindow
         resetLabel.TextTrimming = TextTrimming.CharacterEllipsis;
         resetLabel.ToolTip = resetText;
         panel.Children.Add(resetLabel);
-        var forecast = Label(requestsLeft is { } count ? T("EstimatedRequests", count) : T("QuotaForecastUnavailable"),
+        var forecast = Label(requestsLeft is { } count ? T("EstimatedRequestsDetailed", count) : T("QuotaForecastUnavailable"),
             11, requestsLeft is null ? MutedColor : accent);
         forecast.ToolTip = T("QuotaEstimateTooltip");
         forecast.TextAlignment = TextAlignment.Left;

@@ -138,7 +138,7 @@ sealed partial class MonitorWindow
             };
             var next = deadlines.Where(t => t > now).DefaultIfEmpty(now).Min();
             if (next > now) delay = next - now + TimeSpan.FromMilliseconds(100);
-            if (detailsWindow?.IsVisible == true && deadlines.Take(2).Any(t => t > now) &&
+            if ((widget?.IsVisible == true || detailsWindow?.IsVisible == true) && deadlines.Take(2).Any(t => t > now) &&
                 delay > TimeSpan.FromMinutes(1))
                 delay = TimeSpan.FromMinutes(1);
         }

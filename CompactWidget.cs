@@ -5,8 +5,10 @@ using System.Runtime.InteropServices;
 using System.Security;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Rectangle = System.Drawing.Rectangle;
 using Forms = System.Windows.Forms;
@@ -28,6 +30,10 @@ sealed class CompactWidget : Window
     private const uint PreviousWindow = 3;
     private const int ExtendedWindowStyle = -20;
     private const int ToolWindowStyle = 0x00000080;
+    private const double OutlineRadius = 4;
+    private static readonly Brush OutlineColor = ColorOf("#354659");
+    private static readonly Brush FiveHourColor = ColorOf("#8EAFFF");
+    private static readonly Brush SevenDayColor = ColorOf("#E2A6F7");
 
     private Point? press;
     private System.Drawing.Point? anchor;
@@ -113,37 +119,94 @@ sealed class CompactWidget : Window
         var (context, share, fill) = ContextUsage(snapshot);
         var quota = snapshot?.Quota;
         string alert = error ? T("JournalUnavailable") : AlertText(snapshot?.Alert(now));
-        var contextRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        contextRow.Children.Add(Label(T("ShortContext").TrimEnd() + " ", 11, MutedColor));
+        var contextRow = Label(T("ShortContext").TrimEnd() + " ", 11, MutedColor);
         string value = share.Length > 0 ? $"{context} \u00B7 {share}" : context;
-        contextRow.Children.Add(Label(value, 11, fill >= .8 ? Amber : ForegroundColor, bold: true));
-        if (alert.Length > 0) contextRow.Children.Add(Label("  !", 11, Amber, bold: true));
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        contextRow.Inlines.Add(new Run(value) { Foreground = fill >= .8 ? Amber : ForegroundColor, FontWeight = FontWeights.SemiBold });
+        if (alert.Length > 0)
+            contextRow.Inlines.Add(new Run("  !") { Foreground = Amber, FontWeight = FontWeights.SemiBold });
         var five = quota?.Five;
         double? remaining = RemainingPercent(five, now);
-        AddQuota(T("ShortFiveHours"), remaining);
         double? forecast = error ? null : snapshot?.RemainingRequests(remaining, five, weekly: false);
-        if (forecast is { } count)
-            row.Children.Add(Label(" " + T("EstimatedRequests", count), 11, MutedColor));
-        row.Children.Add(Label("  |  ", 11, MutedColor));
-        AddQuota(T("ShortSevenDays"), RemainingPercent(quota?.Week, now));
+        var quotaRow = new StackPanel { Orientation = Orientation.Horizontal };
+        AddQuota(T("ShortFiveHours"), remaining, FiveHourColor);
+        quotaRow.Children.Add(new Border
+        {
+            Width = 1, Height = 8, Margin = new Thickness(6, 0, 6, 0),
+            VerticalAlignment = VerticalAlignment.Center, Background = MutedColor
+        });
+        AddQuota(T("ShortSevenDays"), RemainingPercent(quota?.Week, now), SevenDayColor);
+
         var rows = new StackPanel();
         rows.Children.Add(contextRow);
-        rows.Children.Add(row);
-        Content = new Border
+        rows.Children.Add(quotaRow);
+        var layout = new Grid();
+        layout.Children.Add(new Border
         {
-            Background = BackgroundColor, BorderBrush = ColorOf("#354659"), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 1, 5, 1), Child = rows
-        };
-        string tooltip = alert.Length == 0 ? T("WidgetTooltip") : alert;
-        ToolTip = forecast is not null
-            ? tooltip + "\n" + T("QuotaEstimateTooltip") : tooltip;
+            Background = BackgroundColor, BorderBrush = OutlineColor, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(OutlineRadius), Padding = new Thickness(5, 1, 5, 1), Child = rows
+        });
+        layout.Children.Add(new ResetOutline(
+            ResetFraction(five, now, TimeSpan.FromHours(5)),
+            ResetFraction(quota?.Week, now, TimeSpan.FromDays(7))) { IsHitTestVisible = false });
+        Content = layout;
 
-        void AddQuota(string title, double? percent)
+        string tooltip = alert.Length == 0 ? T("WidgetTooltip") : alert;
+        ToolTip = forecast is { } count
+            ? tooltip + "\n" + T("EstimatedRequests", count) + "\n" + T("QuotaEstimateTooltip")
+            : tooltip;
+
+        void AddQuota(string title, double? percent, Brush color)
         {
-            row.Children.Add(Label(title.TrimEnd() + " ", 11, MutedColor));
-            row.Children.Add(Label(percent is { } value ? value.ToString("0.#", FormattingCulture) + "%" : "\u2014",
-                11, percent is null ? MutedColor : percent <= 15 ? Amber : Mint, bold: true));
+            var quotaLabel = Label(title.TrimEnd() + " ", 11, color);
+            quotaLabel.Inlines.Add(new Run(percent is { } value ? value.ToString("0.#", FormattingCulture) + "%" : "\u2014")
+            {
+                Foreground = percent is null ? MutedColor : percent <= 15 ? Amber : Mint,
+                FontWeight = FontWeights.SemiBold
+            });
+            quotaRow.Children.Add(quotaLabel);
+        }
+
+    }
+
+    private static double ResetFraction(Limit? limit, DateTimeOffset now, TimeSpan window) =>
+        limit is null ? 0 : Math.Clamp((limit.Resets - now.ToUnixTimeSeconds()) / window.TotalSeconds, 0, 1);
+
+    private sealed class ResetOutline(double fiveFraction, double weekFraction) : FrameworkElement
+    {
+        protected override void OnRender(DrawingContext drawing)
+        {
+            var dpi = VisualTreeHelper.GetDpi(this);
+            double stroke = Math.Round(dpi.DpiScaleX) / dpi.DpiScaleX;
+            double inset = stroke / 2;
+            double horizontal = ActualWidth - 2 * (inset + OutlineRadius);
+            double vertical = ActualHeight - 2 * (inset + OutlineRadius);
+            if (horizontal <= 0 || vertical <= 0) return;
+
+            var path = new StreamGeometry();
+            using (var figure = path.Open())
+            {
+                // Anchor the remaining time at the end of the countdown path.
+                figure.BeginFigure(new Point(inset, ActualHeight - inset - OutlineRadius), false, false);
+                figure.LineTo(new Point(inset, inset + OutlineRadius), true, false);
+                figure.ArcTo(new Point(inset + OutlineRadius, inset), new Size(OutlineRadius, OutlineRadius),
+                    0, false, SweepDirection.Clockwise, true, true);
+                figure.LineTo(new Point(ActualWidth - inset - OutlineRadius, inset), true, true);
+            }
+
+            double length = horizontal + Math.PI * OutlineRadius / 2 + vertical;
+            DrawProgress(fiveFraction, FiveHourColor);
+            drawing.PushTransform(new RotateTransform(180, ActualWidth / 2, ActualHeight / 2));
+            DrawProgress(weekFraction, SevenDayColor);
+            drawing.Pop();
+
+            void DrawProgress(double fraction, Brush color)
+            {
+                if (fraction <= 0) return;
+                var pen = new Pen(color, stroke);
+                if (fraction < 1)
+                    pen.DashStyle = new DashStyle([length * fraction / stroke, length / stroke], 0);
+                drawing.DrawGeometry(null, pen, path);
+            }
         }
     }
 

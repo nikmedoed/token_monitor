@@ -51,6 +51,9 @@
   <data name="EstimatedRequests" xml:space="preserve">
     <value>≈{0:N0} rq</value>
   </data>
+  <data name="EstimatedRequestsDetailed" xml:space="preserve">
+    <value>Requests left: ≈{0:N0}</value>
+  </data>
   <data name="Exit" xml:space="preserve">
     <value>Exit</value>
   </data>
