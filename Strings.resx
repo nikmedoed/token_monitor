@@ -297,6 +297,5 @@
   <data name="NoUpdates" xml:space="preserve"><value>You have the latest version.</value></data>
   <data name="UpdateAvailable" xml:space="preserve"><value>Version {0} is available. Use “Check for updates” in the tray menu.</value></data>
   <data name="OpenUpdatePage" xml:space="preserve"><value>Version {0} is available. Open GitHub to download it?</value></data>
-  <data name="InstallUpdate" xml:space="preserve"><value>Download and open the installer for version {0}? The monitor will close when the installer opens.</value></data>
   <data name="UpdateFailed" xml:space="preserve"><value>The update could not be checked or opened. Try again later.</value></data>
 </root>

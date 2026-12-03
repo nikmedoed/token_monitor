@@ -27,7 +27,7 @@ Search for **Codex Live Monitor** in Start. Right-click the result and select **
 
 To start automatically when you sign in, open the dashboard and select **Start at Windows sign-in**. This setting applies to your Windows account. At sign-in, the dashboard opens and adds a tray icon. Clear the checkbox to disable startup.
 
-Release builds check GitHub at startup and offer **Check for updates** in the tray menu. After confirmation, the installed release downloads the matching installer, verifies its SHA-256 against GitHub, and opens Setup. The portable release opens the download page. Checks require a publicly readable GitHub release and send no journal data. To update manually, close the app and run the new installer or replace the extracted portable executable.
+Release builds check GitHub at startup and offer **Check for updates** in the tray menu. The installed app downloads the matching installer, verifies its SHA-256 against GitHub, and starts a silent per-user update. The installer waits for the monitor to exit, replaces it in the existing installation directory, and launches the updated monitor. The portable app shows an update notification and can open the download page from the tray menu. Checks require a publicly readable GitHub release and send no journal data.
 
 ## GitHub Actions builds
 

@@ -28,8 +28,50 @@ Root: HKCU; Subkey: "Software\Codex Live Monitor"; ValueType: string; ValueName:
 
 [Run]
 Filename: "{app}\TokenMonitor.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\TokenMonitor.exe"; Parameters: "{code:UpdateArguments}"; Flags: nowait skipifnotsilent; Check: IsMonitorUpdate
 
 [Code]
+function OpenProcess(Access: LongWord; InheritHandle: Boolean; ProcessId: LongWord): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Handle: THandle; Milliseconds: LongWord): LongWord;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function UpdateParentId: Integer;
+begin
+  Result := StrToIntDef(ExpandConstant('{param:TOKENMONITORUPDATE|0}'), 0);
+end;
+
+function IsMonitorUpdate: Boolean;
+begin
+  Result := UpdateParentId > 0;
+end;
+
+function UpdateArguments(Param: String): String;
+begin
+  Result := '';
+  if ExpandConstant('{param:TOKENMONITORCOMPACT|0}') = '1' then
+    Result := '--compact';
+end;
+
+function InitializeSetup: Boolean;
+var
+  Parent: THandle;
+begin
+  Result := True;
+  if not IsMonitorUpdate then
+    Exit;
+
+  { Wait for the monitor to release its executable before Setup replaces it. }
+  Parent := OpenProcess($00100000, False, UpdateParentId);
+  if Parent <> 0 then
+  begin
+    Result := WaitForSingleObject(Parent, 30000) = 0;
+    CloseHandle(Parent);
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   StartupCommand: String;

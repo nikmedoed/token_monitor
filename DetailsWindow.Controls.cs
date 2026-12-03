@@ -259,14 +259,6 @@ sealed partial class DetailsWindow
         };
     }
 
-    private static string Countdown(TimeSpan remaining)
-    {
-        var rounded = TimeSpan.FromMinutes(Math.Ceiling(Math.Max(0, remaining.TotalMinutes)));
-        if (rounded.Days > 0) return T("ResetDays", rounded.Days, rounded.Hours, rounded.Minutes);
-        if (rounded.Hours > 0) return T("ResetHours", rounded.Hours, rounded.Minutes);
-        return rounded.Minutes > 0 ? T("ResetMinutes", rounded.Minutes) : T("ResetDue");
-    }
-
     private static Canvas ResetMarker(double fraction)
     {
         var canvas = new Canvas { Height = 6 };

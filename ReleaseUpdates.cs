@@ -62,26 +62,41 @@ static class ReleaseUpdates
         return new Update(tag, null, null);
     }
 
-    public static async Task LaunchInstaller(Update update)
+    public static async Task LaunchInstaller(Update update, bool compactOnly)
     {
-        var folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Codex Live Monitor", "Updates");
         Directory.CreateDirectory(folder);
-        var file = Path.Combine(folder, update.InstallerName!);
+        var file = Path.Combine(folder, "TokenMonitor-update.exe");
+        var download = Path.Combine(folder, Path.GetRandomFileName());
         try
         {
-            var bytes = await Http.GetByteArrayAsync($"{Releases}/download/{update.Tag}/{update.InstallerName}");
-            if (!string.Equals(Convert.ToHexString(SHA256.HashData(bytes)), update.Digest, StringComparison.OrdinalIgnoreCase))
-                throw new IOException("The installer checksum did not match GitHub Releases.");
-            await File.WriteAllBytesAsync(file, bytes);
-            await File.WriteAllTextAsync(file + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n");
-            using var process = Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
+            using (var input = await Http.GetStreamAsync($"{Releases}/download/{update.Tag}/{update.InstallerName}"))
+            using (var output = File.Create(download))
+                await input.CopyToAsync(output);
+            using (var installer = File.OpenRead(download))
+            {
+                var digest = Convert.ToHexString(await SHA256.HashDataAsync(installer));
+                if (!string.Equals(digest, update.Digest, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("The installer checksum did not match GitHub Releases.");
+            }
+            File.Move(download, file, overwrite: true);
+
+            var start = new ProcessStartInfo(file) { UseShellExecute = false };
+            start.ArgumentList.Add("/VERYSILENT");
+            start.ArgumentList.Add("/SUPPRESSMSGBOXES");
+            start.ArgumentList.Add("/NORESTART");
+            start.ArgumentList.Add("/SP-");
+            start.ArgumentList.Add("/DIR=" + Path.GetDirectoryName(Environment.ProcessPath));
+            start.ArgumentList.Add($"/TOKENMONITORUPDATE={Environment.ProcessId}");
+            if (compactOnly) start.ArgumentList.Add("/TOKENMONITORCOMPACT=1");
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("Setup could not start.");
         }
-        catch
+        finally
         {
-            try { Directory.Delete(folder, recursive: true); }
+            try { File.Delete(download); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
-            throw;
         }
     }
 }

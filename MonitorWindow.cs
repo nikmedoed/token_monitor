@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Security;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -18,6 +19,12 @@ sealed partial class MonitorWindow
 {
     private static readonly DateTimeOffset DemoTime = new(2026, 12, 2, 14, 0, 0, TimeSpan.FromHours(4));
 
+    private static readonly string DetailsVisibilityFile = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Codex Live Monitor", "details-visible.txt");
+
+    private readonly bool rememberDetailsVisibility;
+    private bool shuttingDown;
     private readonly LogReader reader;
     private readonly JournalHistory history;
     private readonly GlobalStatistics globalStatistics;
@@ -42,6 +49,7 @@ sealed partial class MonitorWindow
     private readonly JournalPicker journalPicker;
     private bool error;
     private bool checkingUpdates;
+    private bool compactOnly;
 
     [STAThread]
     private static void Main(string[] args)
@@ -63,9 +71,10 @@ sealed partial class MonitorWindow
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var window = new MonitorWindow(args.Contains("--demo"), preview);
+        app.SessionEnding += (_, _) => window.shuttingDown = true;
         app.Startup += async (_, _) => await window.Initialize(preview, args.Contains("--compact"));
         var registration = replace is null ? null : ThreadPool.RegisterWaitForSingleObject(
-            replace, (_, _) => app.Dispatcher.BeginInvoke(() => app.Shutdown()), null, Timeout.Infinite, true);
+            replace, (_, _) => app.Dispatcher.BeginInvoke(window.Shutdown), null, Timeout.Infinite, true);
         try { app.Run(); }
         finally
         {
@@ -97,6 +106,7 @@ sealed partial class MonitorWindow
     private MonitorWindow(bool demo, string? preview)
     {
         this.demo = demo;
+        rememberDetailsVisibility = preview is null && !demo;
         frame = preview is not null ? 9 : 4;
         string home = Environment.GetEnvironmentVariable("CODEX_HOME") is { Length: > 0 } configured
             ? configured : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
@@ -138,7 +148,7 @@ sealed partial class MonitorWindow
         });
         menu.Items.Add("", null, (_, _) => ShowDetails());
         menu.Items.Add("", null, async (_, _) => await SwitchSource());
-        menu.Items.Add("", null, (_, _) => Application.Current.Shutdown());
+        menu.Items.Add("", null, (_, _) => Shutdown());
         if (ReleaseUpdates.Enabled)
         {
             menu.Items.Insert(3, new Forms.ToolStripMenuItem("", null, async (_, _) => await CheckUpdates(interactive: true)));
@@ -190,21 +200,20 @@ sealed partial class MonitorWindow
                 if (interactive) MessageBox.Show(T("NoUpdates"), "Codex Live Monitor");
                 return;
             }
+            if (update.InstallerName is not null)
+            {
+                await ReleaseUpdates.LaunchInstaller(update, compactOnly);
+                Shutdown();
+                return;
+            }
+
             if (!interactive)
             {
                 tray!.ShowBalloonTip(5000, "Codex Live Monitor", T("UpdateAvailable", update.Tag), Forms.ToolTipIcon.Info);
                 return;
             }
-            var prompt = update.InstallerName is null ? "OpenUpdatePage" : "InstallUpdate";
-            if (MessageBox.Show(T(prompt, update.Tag), "Codex Live Monitor", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
-                return;
-            if (update.InstallerName is null)
+            if (MessageBox.Show(T("OpenUpdatePage", update.Tag), "Codex Live Monitor", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                 using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(update.Page) { UseShellExecute = true })) { }
-            else
-            {
-                await ReleaseUpdates.LaunchInstaller(update);
-                Application.Current.Shutdown();
-            }
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or
             IOException or UnauthorizedAccessException or System.Text.Json.JsonException or
@@ -227,14 +236,17 @@ sealed partial class MonitorWindow
 
     private async Task Initialize(string? preview, bool compactOnly)
     {
+        this.compactOnly = compactOnly;
         if (preview is null || compactOnly)
         {
             widget = new CompactWidget(preview is not null, () => ShowDetails(preview is not null));
             Build(demo ? DemoTime : DateTimeOffset.Now);
             widget.Show();
         }
-        if (!compactOnly) ShowDetails(preview is not null, refresh: false);
-        else if (preview is null) EnsureWatcher();
+        if (!compactOnly && (preview is not null || demo || ReadDetailsVisibility()))
+            ShowDetails(preview is not null, refresh: false);
+        else if (preview is null)
+            EnsureWatcher();
         await Refresh();
         if (preview is null)
         {
@@ -249,7 +261,7 @@ sealed partial class MonitorWindow
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(bitmap));
         using (var file = File.Create(preview)) png.Save(file);
-        Application.Current.Shutdown();
+        Shutdown();
     }
 
     private void Build(DateTimeOffset now)
@@ -276,6 +288,36 @@ sealed partial class MonitorWindow
         await Refresh();
     }
 
+    private void Shutdown()
+    {
+        shuttingDown = true;
+        Application.Current.Shutdown();
+    }
+
+    private static bool ReadDetailsVisibility()
+    {
+        try
+        {
+            return bool.TryParse(File.ReadAllText(DetailsVisibilityFile), out bool visible) && visible;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            return false;
+        }
+    }
+
+    private void SaveDetailsVisibility(bool visible)
+    {
+        if (!rememberDetailsVisibility) return;
+
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(DetailsVisibilityFile)!);
+            File.WriteAllText(DetailsVisibilityFile, visible.ToString());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException) { }
+    }
+
     private void ShowDetails(bool preview = false, bool refresh = true)
     {
         if (detailsWindow is { } existing)
@@ -292,10 +334,12 @@ sealed partial class MonitorWindow
         details.Closed += (_, _) =>
         {
             detailsWindow = null;
+            if (!shuttingDown) SaveDetailsVisibility(false);
             Schedule();
         };
         Build(demo ? DemoTime : DateTimeOffset.Now);
         details.Show();
+        SaveDetailsVisibility(true);
         Schedule();
         if (!preview && !demo)
         {
