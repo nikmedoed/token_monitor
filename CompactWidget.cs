@@ -100,7 +100,7 @@ sealed class CompactWidget : Window
         layout.Children.Add(new Border
         {
             Background = BackgroundColor, BorderBrush = OutlineColor, BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(OutlineRadius), Padding = new Thickness(5, 1, 5, 1), Child = rows
+            CornerRadius = new CornerRadius(OutlineRadius), Padding = new Thickness(5, 3, 5, 3), Child = rows
         });
         layout.Children.Add(fiveOutline);
         layout.Children.Add(weekOutline);

@@ -6,6 +6,8 @@ The screenshots below use sample data.
 
 ![Compact widget](compact-demo.png)
 
+The blue and purple outlines show the percentage remaining in the five-hour and weekly quotas. The white triangles track time until reset, moving toward the start of each outline as the reset approaches. Hover over a quota label or outline for the countdown and local reset time.
+
 ![Dashboard](details-demo.png)
 
 ## Install on Windows
