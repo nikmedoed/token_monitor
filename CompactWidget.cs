@@ -38,8 +38,8 @@ sealed class CompactWidget : Window
     private readonly TextBlock contextRow = Label("", 11, MutedColor);
     private readonly TextBlock fiveLabel = Label("", 11, FiveHourColor);
     private readonly TextBlock weekLabel = Label("", 11, SevenDayColor);
-    private readonly ResetOutline fiveOutline = new(FiveHourColor, rotated: false);
-    private readonly ResetOutline weekOutline = new(SevenDayColor, rotated: true);
+    private readonly QuotaOutline fiveOutline = new(FiveHourColor, rotated: false);
+    private readonly QuotaOutline weekOutline = new(SevenDayColor, rotated: true);
 
     private readonly ToolTip quotaTooltip = new()
     {
@@ -188,7 +188,7 @@ sealed class CompactWidget : Window
             ? tooltip + "\n" + T("EstimatedRequests", count) + "\n" + T("QuotaEstimateTooltip")
             : tooltip;
 
-        string UpdateQuota(TextBlock label, ResetOutline outline, string shortTitle, string title, Limit? limit, TimeSpan window)
+        string UpdateQuota(TextBlock label, QuotaOutline outline, string shortTitle, string title, Limit? limit, TimeSpan window)
         {
             double? percent = RemainingPercent(limit, now);
             label.Text = shortTitle.TrimEnd() + " ";
@@ -199,7 +199,7 @@ sealed class CompactWidget : Window
             });
 
             string resetText = T("NoReset");
-            double fraction = 0;
+            double? timeRemaining = null;
             if (limit is not null)
             {
                 var reset = DateTimeOffset.FromUnixTimeSeconds(limit.Resets).ToOffset(now.Offset);
@@ -207,10 +207,10 @@ sealed class CompactWidget : Window
                 resetText = T("QuotaReset", Countdown(untilReset), reset);
                 if (untilReset <= TimeSpan.Zero)
                     resetText += " · " + T("WaitingForQuota");
-                fraction = Math.Clamp(untilReset / window, 0, 1);
+                timeRemaining = Math.Clamp(untilReset / window, 0, 1);
             }
 
-            outline.UpdateProgress(fraction);
+            outline.UpdateProgress((percent ?? 0) / 100, timeRemaining);
             return title + "\n" + resetText;
         }
     }
@@ -236,21 +236,25 @@ sealed class CompactWidget : Window
         quotaTooltip.IsOpen = false;
     }
 
-    private sealed class ResetOutline(Brush color, bool rotated) : FrameworkElement
+    private sealed class QuotaOutline(Brush color, bool rotated) : FrameworkElement
     {
         private static readonly Pen HoverArea = new(System.Windows.Media.Brushes.Transparent, 4);
         private StreamGeometry? path;
-        private double fraction;
+        private StreamGeometry? marker;
+        private double remaining;
+        private double? timeRemaining;
 
-        public void UpdateProgress(double value)
+        public void UpdateProgress(double remaining, double? timeRemaining)
         {
-            if (fraction == value) return;
-            fraction = value;
+            if (this.remaining == remaining && this.timeRemaining == timeRemaining) return;
+            this.remaining = remaining;
+            this.timeRemaining = timeRemaining;
             InvalidateVisual();
         }
 
         protected override HitTestResult? HitTestCore(PointHitTestParameters parameters) =>
-            path?.StrokeContains(HoverArea, parameters.HitPoint) == true
+            path?.StrokeContains(HoverArea, parameters.HitPoint) == true ||
+            marker?.FillContains(parameters.HitPoint) == true
                 ? new PointHitTestResult(this, parameters.HitPoint)
                 : null;
 
@@ -262,6 +266,7 @@ sealed class CompactWidget : Window
             double horizontal = ActualWidth - 2 * (inset + OutlineRadius);
             double vertical = ActualHeight - 2 * (inset + OutlineRadius);
             path = null;
+            marker = null;
             if (horizontal <= 0 || vertical <= 0) return;
 
             path = new StreamGeometry();
@@ -277,13 +282,49 @@ sealed class CompactWidget : Window
                 path.Transform = new RotateTransform(180, ActualWidth / 2, ActualHeight / 2);
 
             drawing.DrawGeometry(null, HoverArea, path);
-            if (fraction <= 0) return;
+            double arcLength = Math.PI * OutlineRadius / 2;
+            double length = vertical + arcLength + horizontal;
+            if (remaining > 0)
+            {
+                var pen = new Pen(color, stroke);
+                if (remaining < 1)
+                    pen.DashStyle = new DashStyle([length * remaining / stroke, length / stroke], 0);
+                drawing.DrawGeometry(null, pen, path);
+            }
 
-            double length = horizontal + Math.PI * OutlineRadius / 2 + vertical;
-            var pen = new Pen(color, stroke);
-            if (fraction < 1)
-                pen.DashStyle = new DashStyle([length * fraction / stroke, length / stroke], 0);
-            drawing.DrawGeometry(null, pen, path);
+            if (timeRemaining is not { } fraction) return;
+            double distance = length * fraction;
+            var cornerCenter = new Point(inset + OutlineRadius, inset + OutlineRadius);
+            Point tip;
+            Vector tangent;
+            if (distance <= vertical)
+            {
+                tip = new Point(inset, cornerCenter.Y + vertical - distance);
+                tangent = new Vector(0, -1);
+            }
+            else if (distance < vertical + arcLength)
+            {
+                double angle = (distance - vertical) / OutlineRadius;
+                var radial = new Vector(-Math.Cos(angle), -Math.Sin(angle));
+                tip = cornerCenter + OutlineRadius * radial;
+                tangent = new Vector(-radial.Y, radial.X);
+            }
+            else
+            {
+                tip = new Point(cornerCenter.X + distance - vertical - arcLength, inset);
+                tangent = new Vector(1, 0);
+            }
+
+            // The tip meets the stroke center. The base follows the tangent on the inside.
+            var baseCenter = tip + 4 * new Vector(-tangent.Y, tangent.X);
+            marker = new StreamGeometry { Transform = path.Transform };
+            using (var tooth = marker.Open())
+            {
+                tooth.BeginFigure(tip, true, true);
+                tooth.LineTo(baseCenter - 2.5 * tangent, true, false);
+                tooth.LineTo(baseCenter + 2.5 * tangent, true, false);
+            }
+            drawing.DrawGeometry(ForegroundColor, null, marker);
         }
     }
 
